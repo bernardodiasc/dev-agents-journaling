@@ -20,7 +20,7 @@ and post it then or any time later. Times show how a day flows.
               ## ⭐ Priority
               - Ship the invoice export job https://github.com/acme/billing/issues/5
               ## 🙋 On me
-              - Review Alice's search ranking fix https://github.com/acme/search/pull/14
+              - Review the search ranking fix https://github.com/acme/search/pull/14
               - Review open docs PRs https://github.com/acme/docs/pull/40
               ## 🔨 Next
               - Cache invalidation for v2 (follow-up) https://github.com/acme/docs/issues/41
@@ -87,8 +87,8 @@ chips) with short `repo#123` links and no link previews.
 | "draft status update" / "weekly update" | Slack-formatted update in a code block, built from `gh` activity + journal + chat; saved on your yes |
 | "post status update" / "post the plan" | One confirmation, then posts the saved draft to your channel via your Slack bot |
 | "log that I merged #412" | Appends to `entries/YYYY-MM-DD.md` |
-| "plan my day" | Catch-up, including PRs waiting on your review → `plans/` |
-| "start today's coordinator" / "sync the board" / "hand off to tomorrow" | A daily coordinator session with one subsession per deliverable, status emoji on titles checked against GitHub, and a handoff → `plans/` |
+| "plan my day" / "let's get started" | This session becomes the day's coordinator: catch-up, open sessions synced against GitHub, then the plan (incl. PRs waiting on your review) → `plans/` |
+| "sync the board" / "hand off to tomorrow" | A daily coordinator session with one subsession per deliverable, status emoji on titles checked against GitHub, and a handoff → `plans/` |
 | "pull #team from yesterday" | Slack history → `context/` |
 | "manager report for last two weeks" | manager / self / team / qa reports → `reports/` |
 

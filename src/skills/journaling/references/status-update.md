@@ -60,10 +60,10 @@ Draft (what you write):
 • Billing webhooks (retries, idempotency) https://github.com/acme/billing/pull/80 https://github.com/acme/billing/pull/81
 
 *⏳ Waiting on review*
-• Per-service database users https://github.com/acme/infra/pull/79
+• Per-service database users https://github.com/acme/infra/pull/79 — with security
 
 *🙋 Next*
-• Answer Alice's review on the export job https://github.com/acme/billing/pull/77
+• Reply to the review on the export job https://github.com/acme/billing/pull/77
 • Cache invalidation for v2 https://github.com/acme/docs/issues/41
 
 *🔍 Reviewed*

@@ -3,6 +3,10 @@
 A plan is a draft like any post (`references/draft.md`): catch up, show the plan,
 save it on the user's yes, post it now or later.
 
+A session that opens the day with "plan my day" starts at `references/workload.md`
+→ First steps, which run this flow as their step 4. Come here directly only to plan
+ahead or to re-draft inside today's coordinator.
+
 1. **Catch-up** (no files written). Run without `--save`, plus `status_context.py
    --notifications` for open PRs/issues and unread GitHub notifications; they are
    usually today's work.
@@ -54,8 +58,13 @@ and what goes in them differ:
 - **Only actions.** Sections `⭐ Priority` / `🙋 On me` / `⏳ Waiting on review` /
   `🔨 Next`, the same emoji as the session titles. Drop any that would be empty.
 - **🙋 starts with the action**: `Answer review on`, `Re-review`, `Review`,
-  `Decide`. Add an em dash for what GitHub can't show: `— my review was dismissed`.
-- **⏳ one line per feature**, like any other section: what it is, then its links.
+  `Decide`. Add an em dash for what GitHub can't show: `— your review was dismissed`.
+- **⏳ one line per feature**, like any other section: what it is, then its links,
+  plus, when the tag doesn't show it, who holds it by team or role
+  (`— with security`).
+- **Check-ins go in 🙋.** Work stalled on someone else becomes the user's action:
+  `Check in on <what> (one message)`. When the user picks it, draft the message
+  by `references/slack-format.md` → Writing to colleagues.
 - **Audit Next.** Walk every open follow-up the user filed or is assigned (while
   merging, or split out of a review), plus the open children of the tracking or
   map issues (`preferences.md`), and add what's missing, linked. Mark each blocker
@@ -89,11 +98,12 @@ Draft (what you write; the tags come from the script):
 
 ## 🙋 On me
 - Answer review on the billing agents https://github.com/acme/agents/pull/12 https://github.com/acme/agents/pull/13
-- Re-review search ranking brief https://github.com/acme/docs/pull/89 — my review was dismissed
+- Re-review search ranking brief https://github.com/acme/docs/pull/89 — your review was dismissed
+- Check in on the risk sign-off (one message) https://github.com/acme/billing/pull/70
 
 ## ⏳ Waiting on review
 - Per-service database users https://github.com/acme/infra/pull/79
-- Billing webhooks (retries, idempotency) https://github.com/acme/billing/pull/76 https://github.com/acme/billing/pull/36
+- Billing webhooks (retries, idempotency) https://github.com/acme/billing/pull/76 https://github.com/acme/billing/pull/36 — with security
 
 ## 🔨 Next
 - Cache invalidation for v2 (follow-up) https://github.com/acme/docs/issues/41

@@ -9,7 +9,16 @@ follows these line rules; each post type adds only its own sections.
 
 - **One line per item, outcome first.** Rewrite PR titles as what changed for the
   reader ("Per-service database users"), not how ("Give each service its own…").
-  Strip ticket prefixes like `[#669]:`. No "I", no adjectives, no why — the PR has the why.
+  Strip ticket prefixes like `[#669]:`. No adjectives, no why — the PR has the why.
+- **The bot talks to the user.** Posts go to the user's own channel from a bot, so
+  action lines are verbs addressed to the user (`Review…`, `Reply to…`), and
+  `your` is the possessive (`— your review was dismissed`). The user's name
+  never appears.
+- **Others by team or role.** Anyone in the channel can read a post, so it shows
+  where work sits, never what someone else should do:
+  `— with the reviewer`, `— with security`, `— waiting on DB grants from infra`.
+  People's names stay out of posts, and every action in a post is the user's.
+  Waiting on someone is plain state, with no deadline or "needs to".
 - **Group related work, but keep lines short.** Several PRs for one feature become
   one line — at most ~3 links per line and roughly one short clause of text. If a
   group needs more, split it into two lines by sub-theme rather than chaining "X, Y
@@ -26,6 +35,27 @@ follows these line rules; each post type adds only its own sections.
 - **Slack mrkdwn**: `*bold*` (single asterisks), `_italic_`, `•` bullets; no `#`
   headings, `**` or `[text](url)` (Syntax below). Plans and reports are `.md` files
   converted at post time ("Markdown files → Slack"), so they keep `#` headings.
+
+## Writing to colleagues
+
+A nudge, follow-up or question to a teammate (Slack DM, PR or issue comment) is a
+draft for the user's yes like any outward action. Each message interrupts someone
+with their own backlog, so:
+
+- **One message per person.** Batch everything waiting on them into a single
+  message with one bullet and link per item.
+- **Polite and unhurried.** Please, thanks, "when you have a chance"; no
+  deadline unless the user gives one.
+- **A real reason to write.** Check in only on work that has waited ≥ 3 working
+  days with no movement, or when the user asks. A PR with no reviewer requested
+  needs a reviewer picked, not a nudge (`references/workload.md`).
+
+```
+Hi Alice, when you have a chance, could you take a look at these? No rush.
+• Invoice export job https://github.com/acme/billing/pull/77
+• Webhook retries https://github.com/acme/billing/pull/80
+Thanks!
+```
 
 ## Syntax
 

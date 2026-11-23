@@ -49,17 +49,20 @@ python3 $SKILL/scripts/preferences.py --get "Review for"   # one value; no args 
 - **Delegates every deliverable.** Anything that ends in a PR, review, issue comment
   or doc change starts as a subsession. The coordinator's own output is the plan,
   the handoff, session titles, questions to the user, and Slack posts.
-- **First steps** ("let's get started, catch me up and draft today's plan" means all
-  of them):
-  1. **Handoff.** Read the newest `plans/handoff-*.md` dated today or earlier. A
+- **First steps.** A session that opens the day ("plan my day", "catch me up",
+  "let's get started") is the day's coordinator and runs all of them before
+  anything else:
+  1. **Become the coordinator.** Rename this session to today's title and file it
+     in the group (above). If another open coordinator already has today's title,
+     ask the user which one stays.
+  2. **Handoff.** Read the newest `plans/handoff-*.md` dated today or earlier. A
      missed evening leaves only yesterday's; it still holds the carry-over.
-  2. **Open sessions.** Walk the open (non-archived) `📓` coordinators from
-     earlier days and their subsessions, checked against GitHub as in "Syncing
-     the board" steps 1–3.
+  3. **Sync the board.** Walk the open (non-archived) `📓` coordinators from
+     earlier days and their subsessions through "Syncing the board" steps 1–3.
      Propose each one as ✅ archive, carry over (⏳, with what closes it) or 🙋.
-  3. **Plan.** Run the plan flow (`references/plan.md`) with `status_context.py
+  4. **Plan.** Run the plan flow (`references/plan.md`) with `status_context.py
      --since <handoff date> --notifications`, and show the plan as a draft.
-  4. **Ask once** for the batch: archive the ✅ list, save and post the plan,
+  5. **Ask once** for the batch: archive the ✅ list, save and post the plan,
      start the named subsessions. Each item listed; the yes covers those items.
 
 ## Subsessions
@@ -171,7 +174,8 @@ Write it at the end of the day, or first thing the next day if it was missed.
    subsessions"). Older coordinators stay open until their children close:
    archiving a parent also archives its idle children that have no PR of their own.
 4. **Staleness** counts working days only; weekends don't count. Waiting on someone
-   is fine. The day's age alone is no reason to nudge.
+   is fine. When to check in, and how: `references/slack-format.md` → Writing to
+   colleagues.
 5. **No reviewer, no movement.** A PR with no reviewer requested won't move by
    waiting (`gh pr view <url> --json reviewRequests`), so it's 🙋, not ⏳.
    Requesting one is a coordinator action, on the user's yes. It isn't a nudge.
