@@ -11,7 +11,8 @@ from status_context import review_queries, search_command, select_review_queue  
 
 
 def pr(num, repo="acme/api", draft=False):
-    return {"url": f"https://github.com/{repo}/pull/{num}", "isDraft": draft}
+    return {"url": f"https://github.com/{repo}/pull/{num}", "isDraft": draft,
+            "repository": {"nameWithOwner": repo}}
 
 
 class ReviewQueriesTest(unittest.TestCase):
@@ -28,6 +29,36 @@ class ReviewQueriesTest(unittest.TestCase):
     def test_people_and_repos_skip_my_own_prs(self):
         for why, args in review_queries(["acme"], ["alice"], ["acme/api"])[1:]:
             self.assertIn("-author:@me", args, why)
+
+
+class ReviewForScopeTest(unittest.TestCase):
+    def test_people_are_searched_only_in_the_configured_owners(self):
+        [(_, args)] = [q for q in review_queries(["acme"], ["alice"], []) if q[0] == "opened by @alice"]
+        self.assertEqual(args[args.index("--owner") + 1], "acme")
+
+    def test_without_owners_people_are_searched_in_the_review_repos_owners(self):
+        queries = dict(review_queries([], ["alice"], ["acme/api", "acme/docs", "beta-co/site"]))
+        args = queries["opened by @alice"]
+        owners = [args[i + 1] for i, a in enumerate(args) if a == "--owner"]
+        self.assertEqual(owners, ["acme", "beta-co"])
+
+    def test_without_any_owner_people_are_not_searched(self):
+        whys = [why for why, _ in review_queries([], ["alice"], [])]
+        self.assertEqual(whys, ["review requested"])
+
+    def test_archived_repos_are_excluded_from_every_query(self):
+        for why, args in review_queries(["acme"], ["alice"], ["acme/api"]):
+            self.assertIn("--archived=false", args[:args.index("--")] if "--" in args else args, why)
+
+    def test_people_prs_outside_the_owners_are_dropped(self):
+        found = select_review_queue([("opened by @alice", [pr(1, repo="alice/fork"), pr(12)])],
+                                    engaged=set(), owners=["ACME"])
+        self.assertEqual(list(found), [pr(12)["url"]])
+
+    def test_review_repos_are_kept_even_outside_the_owners(self):
+        found = select_review_queue([("open in beta-co/site", [pr(3, repo="beta-co/site")])],
+                                    engaged=set(), owners=["acme"])
+        self.assertEqual(list(found), [pr(3, repo="beta-co/site")["url"]])
 
 
 class SearchCommandTest(unittest.TestCase):

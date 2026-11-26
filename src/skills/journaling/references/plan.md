@@ -31,8 +31,11 @@ ahead or to re-draft inside today's coordinator.
      review", whatever their age (`--since` doesn't apply): open PRs requesting the
      user, plus every open non-draft PR by the logins in `Review for:` or in the
      `Review repos:` (`context/preferences.md`) that the user hasn't reviewed or
-     commented on yet; teammates often request no reviewer. Suggest each in 🙋 On
-     me as a review; the user drops what isn't their concern.
+     commented on yet; teammates often request no reviewer. `Review for:` PRs
+     count only in the GitHub owners (`JOURNALING_GITHUB_OWNERS` or `--owner`, else
+     the owners of the `Review repos:`), so personal forks and other orgs stay out;
+     archived repos never count. Suggest each in 🙋 On me as a review; the user
+     drops what isn't their concern.
    ```bash
    python3 $SKILL/scripts/generate_daily_plan.py                 # last 7 days of entries
    python3 $SKILL/scripts/generate_daily_plan.py --lookback 3 --context-file context/slack-C0123456789-2026-11-10-to-2026-11-11.txt

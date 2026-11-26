@@ -9,7 +9,8 @@ Prints a compact, model-friendly digest:
   3. PRs waiting on my review, any age: open ones requesting me, plus open non-draft
      PRs by the GitHub logins in ``Review for:`` or in the ``Review repos:`` of
      ``context/preferences.md`` that I haven't reviewed or commented on yet
-     (teammates often request no reviewer).
+     (teammates often request no reviewer). ``Review for`` PRs count only in the
+     owners (else the ``Review repos`` owners); archived repos never count.
   4. With ``--notifications``: unread GitHub notifications, split into "on me"
      (review requests, re-reviews, mentions, assignments, my threads) and "watching"
      (subscribed activity, answered requests), with repos outside the owners flagged.
@@ -231,27 +232,54 @@ def my_reviews(since: datetime, owners: list[str]) -> list[dict]:
     return sorted(out, key=lambda r: r["label"])
 
 
+def review_owners(owners: list[str], review_repos: list[str]) -> list[str]:
+    """Where ``Review for`` people are searched: the configured owners, else the
+    owners of the ``Review repos``. Never all of GitHub (personal forks, old orgs)."""
+
+    if owners:
+        return owners
+    seen: dict[str, str] = {}
+    for repo in review_repos:
+        seen.setdefault(repo.split("/")[0].lower(), repo.split("/")[0])
+    return list(seen.values())
+
+
 def review_queries(owners: list[str], review_for: list[str],
                    review_repos: list[str]) -> list[tuple[str, list[str]]]:
     """``gh search prs`` arguments for each source of the review queue, with the reason
     shown for its PRs. None is limited to a period: an open PR waits on me whatever
-    its age."""
+    its age. Archived repos are skipped; ``Review for`` people are searched only in
+    ``review_owners`` (and not at all when that is empty)."""
 
+    base = ["--state", "open", "--archived=false"]
     scope = [a for o in owners for a in ("--owner", o)]
-    queries = [("review requested", ["--review-requested", "@me", "--state", "open", *scope])]
-    queries += [(f"opened by @{login}", ["--author", login, "--state", "open", *scope, "--", "-author:@me"])
-                for login in review_for]
-    queries += [(f"open in {repo}", ["--repo", repo, "--state", "open", "--", "-author:@me"])
+    people_scope = [a for o in review_owners(owners, review_repos) for a in ("--owner", o)]
+    queries = [("review requested", ["--review-requested", "@me", *base, *scope])]
+    if people_scope:
+        queries += [(f"opened by @{login}", ["--author", login, *base, *people_scope, "--", "-author:@me"])
+                    for login in review_for]
+    queries += [(f"open in {repo}", ["--repo", repo, *base, "--", "-author:@me"])
                 for repo in review_repos]
     return queries
 
 
-def select_review_queue(results: list[tuple[str, list[dict]]], engaged: set[str]) -> dict[str, str]:
+def _repo_owner(item: dict) -> str:
+    name = str((item.get("repository") or {}).get("nameWithOwner") or "")
+    if not name:
+        m = re.match(r"https://github\.com/([^/]+)/", str(item.get("url", "")))
+        name = m.group(1) if m else ""
+    return name.split("/")[0].lower()
+
+
+def select_review_queue(results: list[tuple[str, list[dict]]], engaged: set[str],
+                        owners: list[str] | None = None) -> dict[str, str]:
     """URL -> reason for the PRs waiting on me. A review request always counts (it may
     be a re-review); PRs from ``Review for`` people and ``Review repos`` count when
     they aren't drafts and I haven't reviewed or commented on them (``engaged``).
-    The first reason found wins."""
+    ``Review for`` PRs outside ``owners`` (when given) are dropped. The first reason
+    found wins."""
 
+    allowed = {o.lower() for o in owners or []}
     found: dict[str, str] = {}
     for why, items in results:
         requested = why == "review requested"
@@ -260,6 +288,8 @@ def select_review_queue(results: list[tuple[str, list[dict]]], engaged: set[str]
             if not url or url in found:
                 continue
             if not requested and (it.get("isDraft") or (canonical(url) or url) in engaged):
+                continue
+            if why.startswith("opened by @") and allowed and _repo_owner(it) not in allowed:
                 continue
             found[url] = why
     return found
@@ -274,7 +304,7 @@ def review_queue(owners: list[str], review_for: list[str], review_repos: list[st
     results = [(why, _gh_search("prs", q) or []) for why, q in review_queries(owners, review_for, review_repos)]
     login = str((_gh_json(["api", "user", "--jq", "{login: .login}"]) or {}).get("login", ""))
     engaged = fetch_engaged((str(it.get("url", "")) for _, items in results for it in items), login)
-    found = select_review_queue(results, engaged)
+    found = select_review_queue(results, engaged, review_owners(owners, review_repos))
 
     statuses = fetch_statuses(found)
     out = []
