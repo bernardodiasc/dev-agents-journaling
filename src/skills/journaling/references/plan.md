@@ -28,10 +28,11 @@ ahead or to re-draft inside today's coordinator.
      section at the top of the plan, and mark that item's session ⭐
      (`references/workload.md`).
    - **Reviews waiting on me.** `status_context.py` prints "PRs waiting on my
-     review": open PRs requesting the user, PRs opened in the period by the logins
-     in `Review for:`, and open PRs in the `Review repos:` the user hasn't reviewed
-     yet (`context/preferences.md`); teammates often request no reviewer. Suggest
-     each in 🙋 On me as a review; the user drops what isn't their concern.
+     review", whatever their age (`--since` doesn't apply): open PRs requesting the
+     user, plus every open non-draft PR by the logins in `Review for:` or in the
+     `Review repos:` (`context/preferences.md`) that the user hasn't reviewed or
+     commented on yet; teammates often request no reviewer. Suggest each in 🙋 On
+     me as a review; the user drops what isn't their concern.
    ```bash
    python3 $SKILL/scripts/generate_daily_plan.py                 # last 7 days of entries
    python3 $SKILL/scripts/generate_daily_plan.py --lookback 3 --context-file context/slack-C0123456789-2026-11-10-to-2026-11-11.txt
@@ -67,8 +68,12 @@ and what goes in them differ:
   by `references/slack-format.md` → Writing to colleagues.
 - **Audit Next.** Walk every open follow-up the user filed or is assigned (while
   merging, or split out of a review), plus the open children of the tracking or
-  map issues (`preferences.md`), and add what's missing, linked. Mark each blocker
-  with an em dash: `— waiting on an owner`, `— after repo#12 merges`.
+  map issues (`preferences.md`), and add what's missing, linked. An issue's text
+  doesn't show the PRs already working on it, so check every issue first:
+  `python3 $SKILL/scripts/github_status.py --closing-prs <issue URL>...` prints each
+  with the open PRs linked to it or closing it, or `no PR`. Where one has a PR, list
+  the PR (with the issue link) instead of planning the issue as unstarted. Mark each
+  blocker with an em dash: `— waiting on an owner`, `— after repo#12 merges`.
 - **Focus on the ⭐.** When the day has a priority, Next carries only that
   priority's follow-ups: the open children of its map or tracking issue and the
   follow-ups filed from it. Other scopes wait until the user asks for them; 🙋 On

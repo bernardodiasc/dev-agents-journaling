@@ -6,9 +6,9 @@ Prints a compact, model-friendly digest:
   2. GitHub activity for ``@me`` in that period (via the ``gh`` CLI, read-only):
      merged PRs, open PRs (draft / ready), PRs reviewed, issues closed, open issues
      assigned — each with title, ``owner/repo#N`` and URL.
-  3. PRs waiting on my review: open ones requesting me (any age), non-draft PRs
-     opened in the period by the GitHub logins in ``Review for:``, and open non-draft
-     PRs I haven't reviewed in the ``Review repos:`` of ``context/preferences.md``
+  3. PRs waiting on my review, any age: open ones requesting me, plus open non-draft
+     PRs by the GitHub logins in ``Review for:`` or in the ``Review repos:`` of
+     ``context/preferences.md`` that I haven't reviewed or commented on yet
      (teammates often request no reviewer).
   4. With ``--notifications``: unread GitHub notifications, split into "on me"
      (review requests, re-reviews, mentions, assignments, my threads) and "watching"
@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _shared.journaling_repo import find_journaling_repo_root
 from _shared.path_guard import read_text_limited
 from _shared.script_utils import load_optional_install_config
-from github_status import canonical, fetch_statuses
+from github_status import canonical, fetch_engaged, fetch_statuses
 from notifications import fetch_my_review_states, fetch_threads, html_url, notification_digest
 from preferences import get_preference
 
@@ -220,28 +220,50 @@ def my_reviews(since: datetime, owners: list[str]) -> list[dict]:
     return sorted(out, key=lambda r: r["label"])
 
 
-def review_queue(since: datetime, owners: list[str], review_for: list[str],
-                 review_repos: list[str]) -> list[dict]:
-    """Open PRs waiting on my review: requested from me, new from people I review for,
-    or open in repos I help review and not reviewed by me yet."""
+def review_queries(owners: list[str], review_for: list[str],
+                   review_repos: list[str]) -> list[tuple[str, list[str]]]:
+    """``gh search prs`` arguments for each source of the review queue, with the reason
+    shown for its PRs. None is limited to a period: an open PR waits on me whatever
+    its age."""
+
+    scope = [a for o in owners for a in ("--owner", o)]
+    queries = [("review requested", ["--review-requested", "@me", "--state", "open", *scope])]
+    queries += [(f"opened by @{login}", ["--author", login, "--state", "open", *scope, "--", "-author:@me"])
+                for login in review_for]
+    queries += [(f"open in {repo}", ["--repo", repo, "--state", "open", "--", "-author:@me"])
+                for repo in review_repos]
+    return queries
+
+
+def select_review_queue(results: list[tuple[str, list[dict]]], engaged: set[str]) -> dict[str, str]:
+    """URL -> reason for the PRs waiting on me. A review request always counts (it may
+    be a re-review); PRs from ``Review for`` people and ``Review repos`` count when
+    they aren't drafts and I haven't reviewed or commented on them (``engaged``).
+    The first reason found wins."""
+
+    found: dict[str, str] = {}
+    for why, items in results:
+        requested = why == "review requested"
+        for it in items:
+            url = str(it.get("url", ""))
+            if not url or url in found:
+                continue
+            if not requested and (it.get("isDraft") or (canonical(url) or url) in engaged):
+                continue
+            found[url] = why
+    return found
+
+
+def review_queue(owners: list[str], review_for: list[str], review_repos: list[str]) -> list[dict]:
+    """Open PRs waiting on my review: requested from me, or opened by people I review
+    for or in repos I help review, any age, that I haven't reviewed or commented on."""
 
     if shutil.which("gh") is None:
         return []
-    stamp = since.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    scope = [a for o in owners for a in ("--owner", o)]
-    found: dict[str, str] = {}  # url -> why
-    for it in _gh_search("prs", ["--review-requested", "@me", "--state", "open", *scope]) or []:
-        found[str(it.get("url", ""))] = "review requested"
-    for login in review_for:
-        q = ["--author", login, "--state", "open", "--created", f">={stamp}", *scope]
-        for it in _gh_search("prs", q) or []:
-            if not it.get("isDraft"):
-                found.setdefault(str(it.get("url", "")), f"opened by @{login}")
-    for repo in review_repos:
-        q = ["--repo", repo, "--state", "open", "--", "-author:@me", "-reviewed-by:@me"]
-        for it in _gh_search("prs", q) or []:
-            if not it.get("isDraft"):
-                found.setdefault(str(it.get("url", "")), f"open in {repo}")
+    results = [(why, _gh_search("prs", q) or []) for why, q in review_queries(owners, review_for, review_repos)]
+    login = str((_gh_json(["api", "user", "--jq", "{login: .login}"]) or {}).get("login", ""))
+    engaged = fetch_engaged((str(it.get("url", "")) for _, items in results for it in items), login)
+    found = select_review_queue(results, engaged)
 
     statuses = fetch_statuses(found)
     out = []
@@ -318,7 +340,7 @@ def main() -> None:
             print(f"WARNING: 'Review repos' wants owner/repo; skipping {name!r}.", file=sys.stderr)
         elif name:
             review_repos.append(name)
-    queue = None if args.no_github else review_queue(since, owners, review_for, review_repos)
+    queue = None if args.no_github else review_queue(owners, review_for, review_repos)
     notes = notifications(owners) if args.notifications and not args.no_github else None
     now = datetime.now().astimezone()
 
