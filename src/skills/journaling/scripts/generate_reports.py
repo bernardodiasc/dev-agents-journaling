@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _shared.journaling_repo import find_journaling_repo_root
 from _shared.path_guard import resolve_write_path_under_repo, atomic_write_text
-from _shared.script_utils import load_optional_install_config
+from _shared.script_utils import setting
 
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _MD_HEADING = re.compile(r"^(#{1,3})\s+(.+)$")
@@ -299,7 +299,7 @@ def format_slack_self(data: PeriodReportData, slack_user_id: str | None) -> str:
     lines: list[str] = []
     if slack_user_id:
         if not _SLACK_USER_ID.match(slack_user_id):
-            sys.exit("ERROR: --slack-user-id / JOURNALING_SLACK_USER_ID must look like U0123456789.")
+            sys.exit("ERROR: --slack-user-id / the `Slack user ID` preference must look like U0123456789.")
         lines.extend([f"<@{slack_user_id}>", ""])
     lines.extend(
         [
@@ -597,7 +597,7 @@ def main() -> None:
         default=None,
         help=(
             "For --report-audience self + --format slack: prepend <@ID> "
-            "(else uses JOURNALING_SLACK_USER_ID from .env)."
+            "(else uses the `Slack user ID` preference)."
         ),
     )
     args = parser.parse_args()
@@ -630,9 +630,7 @@ def main() -> None:
 
     def _resolve_uid(audience: str) -> str | None:
         if audience == "self" and args.format == "slack":
-            uid = args.slack_user_id or load_optional_install_config(
-                "JOURNALING_SLACK_USER_ID", start=repo,
-            )
+            uid = args.slack_user_id or setting("Slack user ID")
             return uid
         if args.slack_user_id:
             uid = args.slack_user_id.strip()

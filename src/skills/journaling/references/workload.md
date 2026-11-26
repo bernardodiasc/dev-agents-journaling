@@ -28,7 +28,8 @@ and holds what differs per user. Use those values; the skill hardcodes none of t
 `Review for` takes GitHub logins and `Review repos` takes `owner/repo`: the plan
 suggests their open PRs as reviews (`references/plan.md`). `<Kind> skill` keys
 name the skill a subsession invokes for that kind of work ("Subsessions"); plugin
-skills keep their prefix (`my-plugin:tdd`).
+skills keep their prefix (`my-plugin:tdd`). Slack, GitHub owner and Jira settings live
+in the same file (`references/setup.md` → Settings).
 
 When a choice depends on a preference that isn't there, ask once, and on the user's
 yes save the answer through the script. It finds the journaling home like the other

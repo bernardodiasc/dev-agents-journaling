@@ -40,7 +40,7 @@ from _shared.path_guard import (
 )
 from _shared.script_utils import (
     list_channel_aliases,
-    load_optional_install_config,
+    setting,
     load_token,
     resolve_channel_by_name,
     validate_channel_id,
@@ -63,7 +63,7 @@ _SLACK_THREAD_TS = re.compile(r"^\d{8,20}\.\d{1,10}$")
 def _validate_user_id(user_id: str) -> None:
     if not _SLACK_USER_ID.match(user_id):
         sys.exit(
-            "ERROR: JOURNALING_SLACK_USER_ID must look like a Slack member ID "
+            "ERROR: the `Slack user ID` preference must look like a Slack member ID "
             "(e.g. U0123456789).",
         )
 
@@ -173,23 +173,23 @@ def _write_sibling_receipt(sibling: Path, text: str) -> None:
 
 def _resolve_channel(args: argparse.Namespace, repo: Path) -> str:
     if args.channel_name:
-        resolved = resolve_channel_by_name(args.channel_name, start=repo)
+        resolved = resolve_channel_by_name(args.channel_name)
         if resolved:
             return resolved
-        aliases = list_channel_aliases(start=repo)
+        aliases = list_channel_aliases()
         hint = ", ".join(aliases) if aliases else "(none configured)"
         sys.exit(
             f"ERROR: --channel-name {args.channel_name!r} not found. "
-            f"Available aliases: {hint}. Add JOURNALING_SLACK_CHANNEL_ID_<NAME> to .env.",
+            f"Available aliases: {hint}. Add them to `Slack channels:` in context/preferences.md (team=C0…, dev-qa=C0…).",
         )
     if args.channel:
         return args.channel
-    default = load_optional_install_config("JOURNALING_SLACK_CHANNEL_ID", start=repo)
+    default = setting("Slack channel")
     if default:
         return default
     sys.exit(
-        "ERROR: pass --channel, --channel-name, or set JOURNALING_SLACK_CHANNEL_ID "
-        "in .env (see .env.example).",
+        "ERROR: pass --channel, --channel-name, or set `Slack channel:` in "
+        "context/preferences.md (see references/setup.md).",
     )
 
 
@@ -210,17 +210,17 @@ def main() -> None:
     parser.add_argument(
         "--channel",
         default=None,
-        help="Slack channel ID (overrides --channel-name and .env default)",
+        help="Slack channel ID (overrides --channel-name and the `Slack channel` preference)",
     )
     parser.add_argument(
         "--channel-name",
         default=None,
-        help="Alias from JOURNALING_SLACK_CHANNEL_ID_<NAME> in .env (e.g. team, dev-qa, self)",
+        help="Alias from the `Slack channels` preference (e.g. team, dev-qa, self)",
     )
     parser.add_argument(
         "--prepend-user-mention",
         action="store_true",
-        help="Prepend <@USER_ID> using JOURNALING_SLACK_USER_ID from .env",
+        help="Prepend <@USER_ID> using the `Slack user ID` preference",
     )
     parser.add_argument(
         "--thread-ts",
@@ -286,11 +286,11 @@ def main() -> None:
         text, pending_sibling = _resolve_body(repo, args)
 
     posted_draft = raw_draft if raw_draft is not None else text  # before any mention
-    user_id = load_optional_install_config("JOURNALING_SLACK_USER_ID", start=repo)
+    user_id = setting("Slack user ID")
     if args.prepend_user_mention:
         if not user_id:
             sys.exit(
-                "ERROR: --prepend-user-mention requires JOURNALING_SLACK_USER_ID in .env.",
+                "ERROR: --prepend-user-mention requires `Slack user ID:` in context/preferences.md.",
             )
         _validate_user_id(user_id)
         text = f"<@{user_id}>\n\n{text}"

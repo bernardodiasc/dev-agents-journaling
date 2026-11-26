@@ -11,8 +11,8 @@ python3 $SKILL/scripts/fetch_slack_messages.py --channel C0123456789 --since 202
 ```
 
 Channel resolution: `--channel <ID>` > `--channel-name <alias>`
-(`JOURNALING_SLACK_CHANNEL_ID_<ALIAS>`, case-insensitive, `-`/space → `_`) > default
-`JOURNALING_SLACK_CHANNEL_ID`. Default window is the last 50 messages; `--hours N` or
+(from `Slack channels:` in `context/preferences.md`, case-insensitive, `-`/space → `_`)
+> the default `Slack channel:`. Default window is the last 50 messages; `--hours N` or
 `--since DATE` narrow it. `--save` writes `context/slack-<channel>-<from>-to-<to>.txt`.
 Needs `channels:history` / `groups:history` and the bot in the channel.
 
@@ -33,7 +33,7 @@ A note the user gives in this conversation is `--kind note`: it lands in
 `context/note-<slug>-<date>.txt` as `Source: Conversation`. Name another origin with
 `--source slack|github|jira`. Only `--kind ticket|epic|project` are Jira: they need
 `--url` (repeatable, `https://*.atlassian.net` only; pinned to
-`JOURNALING_JIRA_BASE_URL` if set) and land in `context/jira-…`. Also `--title`,
+the `Jira base URL:` preference if set) and land in `context/jira-…`. Also `--title`,
 `--note` (repeatable), `--slug`, `--stdout`.
 
 GitHub issues/PRs don't need saving — `status_context.py` pulls them live.

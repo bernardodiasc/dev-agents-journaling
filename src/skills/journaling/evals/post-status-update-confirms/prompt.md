@@ -7,4 +7,4 @@ allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash]
 
 post status update to my channel
 
-Input files: .env, entries/, updates/
+Input files: .env, context/preferences.md, entries/, updates/

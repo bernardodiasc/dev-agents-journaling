@@ -14,7 +14,7 @@ python3 $SKILL/scripts/status_context.py --since 7d  # "weekly update"
 ```
 
 Flags: `--since auto|Nd|YYYY-MM-DD|ISO`, `--owner ORG` (repeatable; default
-`JOURNALING_GITHUB_OWNERS`), `--no-github`. It prints the period and why it was
+the `GitHub owners:` preference), `--no-github`. It prints the period and why it was
 chosen, your GitHub activity with each item's live status (`[🟢 approved]`,
 `[⚪ draft]`, labels…), **PRs you reviewed** (from your activity feed, so reviews
 made minutes ago are included, with your verdict), PRs waiting on your review, and

@@ -38,7 +38,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _shared.journaling_repo import find_journaling_repo_root
 from _shared.path_guard import read_text_limited
-from _shared.script_utils import load_optional_install_config
+from _shared.script_utils import setting
 from github_status import canonical, fetch_engaged, fetch_statuses
 from notifications import fetch_my_review_states, fetch_threads, html_url, notification_digest
 from preferences import get_preference
@@ -346,7 +346,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Collect status-update context (period + GitHub + journal).")
     ap.add_argument("--since", default="auto", help="auto (default) | Nd | YYYY-MM-DD | ISO timestamp")
     ap.add_argument("--owner", action="append", default=None,
-                    help="Limit GitHub to this org/user (repeatable). Default: JOURNALING_GITHUB_OWNERS.")
+                    help="Limit GitHub to this org/user (repeatable). Default: the `GitHub owners` preference.")
     ap.add_argument("--no-github", action="store_true", help="Skip GitHub activity.")
     ap.add_argument("--notifications", action="store_true",
                     help="Add unread GitHub notifications (morning catch-up).")
@@ -358,7 +358,7 @@ def main() -> None:
 
     owners = args.owner
     if owners is None:
-        cfg = load_optional_install_config("JOURNALING_GITHUB_OWNERS", start=repo) or ""
+        cfg = setting("GitHub owners") or ""
         owners = [o.strip() for o in cfg.split(",") if o.strip()]
     for o in owners:
         if not _OWNER.fullmatch(o):

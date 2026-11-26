@@ -16,7 +16,7 @@ from _shared.journaling_repo import find_journaling_repo_root
 from _shared.path_guard import resolve_write_path_under_repo, atomic_write_text
 from _shared.script_utils import (
     list_channel_aliases,
-    load_optional_install_config,
+    setting,
     load_token,
     resolve_channel_by_name,
     validate_channel_id,
@@ -71,23 +71,23 @@ def format_text(messages: list[dict], max_chars: int = 0) -> str:
 
 def _resolve_channel(args: argparse.Namespace, repo: Path) -> str:
     if args.channel_name:
-        resolved = resolve_channel_by_name(args.channel_name, start=repo)
+        resolved = resolve_channel_by_name(args.channel_name)
         if resolved:
             return resolved
-        aliases = list_channel_aliases(start=repo)
+        aliases = list_channel_aliases()
         hint = ", ".join(aliases) if aliases else "(none configured)"
         sys.exit(
             f"ERROR: --channel-name {args.channel_name!r} not found. "
-            f"Available aliases: {hint}. Add JOURNALING_SLACK_CHANNEL_ID_<NAME> to .env.",
+            f"Available aliases: {hint}. Add them to `Slack channels:` in context/preferences.md (team=C0…, dev-qa=C0…).",
         )
     if args.channel:
         return args.channel
-    default = load_optional_install_config("JOURNALING_SLACK_CHANNEL_ID", start=repo)
+    default = setting("Slack channel")
     if default:
         return default
     sys.exit(
-        "ERROR: pass --channel, --channel-name, or set JOURNALING_SLACK_CHANNEL_ID "
-        "in .env (see .env.example).",
+        "ERROR: pass --channel, --channel-name, or set `Slack channel:` in "
+        "context/preferences.md (see references/setup.md).",
     )
 
 
@@ -96,12 +96,12 @@ def main() -> None:
     parser.add_argument(
         "--channel",
         default=None,
-        help="Slack channel ID (overrides --channel-name and .env default)",
+        help="Slack channel ID (overrides --channel-name and the `Slack channel` preference)",
     )
     parser.add_argument(
         "--channel-name",
         default=None,
-        help="Alias from JOURNALING_SLACK_CHANNEL_ID_<NAME> in .env (e.g. team, dev-qa, self)",
+        help="Alias from the `Slack channels` preference (e.g. team, dev-qa, self)",
     )
     parser.add_argument(
         "--limit",
@@ -163,21 +163,20 @@ def main() -> None:
     parser.add_argument(
         "--list-channels",
         action="store_true",
-        help="Print configured channel aliases (JOURNALING_SLACK_CHANNEL_ID_*) and exit",
+        help="Print the configured default channel and aliases and exit",
     )
     args = parser.parse_args()
 
     if args.list_channels:
         repo = find_journaling_repo_root(Path(__file__))
-        default = load_optional_install_config("JOURNALING_SLACK_CHANNEL_ID", start=repo)
-        aliases = list_channel_aliases(start=repo)
+        default = setting("Slack channel")
+        aliases = list_channel_aliases()
         if default:
-            print(f"(default)  JOURNALING_SLACK_CHANNEL_ID -> {default}")
+            print(f"(default)            -> {default}")
         for name in aliases:
-            cid = load_optional_install_config(f"JOURNALING_SLACK_CHANNEL_ID_{name}", start=repo)
-            print(f"{name.lower():<20} JOURNALING_SLACK_CHANNEL_ID_{name} -> {cid}")
+            print(f"{name.lower():<20} -> {resolve_channel_by_name(name)}")
         if not default and not aliases:
-            print("(no channels configured in .env)")
+            print("(no channels configured: set `Slack channel` / `Slack channels` in context/preferences.md)")
         return
 
     if args.since and args.hours is not None:

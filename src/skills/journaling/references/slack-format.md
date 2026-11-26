@@ -119,7 +119,7 @@ keeps the full tags; the `.slack.txt` receipt holds exactly what was posted.
 
 - User: `<@U0123456789>` (member IDs start with `U`, no `@` in the ID).
 - Channel: `<#C0123456789>`. `#name` only when you don't have the ID.
-- Never guess IDs. `JOURNALING_SLACK_USER_ID` holds the user's own ID;
+- Never guess IDs. The `Slack user ID:` preference holds the user's own ID;
   `post_slack_message.py --prepend-user-mention` prepends it.
 
 ## Markdown files → Slack

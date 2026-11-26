@@ -99,7 +99,8 @@ Everything lives in one skill: [`src/skills/journaling/`](src/skills/journaling/
 
 ```bash
 bash scripts/install-user-skill.sh          # ~/.claude/skills/journaling -> this repo
-cp .env.example .env && chmod 600 .env      # fill in bot token + channel ID
+cp .env.example .env && chmod 600 .env      # Slack bot token (the only secret)
+python3 src/skills/journaling/scripts/preferences.py --set "Slack channel" C0123456789
 gh auth status                              # GitHub activity comes from gh
 ```
 

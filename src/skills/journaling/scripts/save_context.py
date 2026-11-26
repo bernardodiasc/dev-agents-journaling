@@ -26,7 +26,7 @@ from _shared.path_guard import (
     resolve_write_path_under_repo,
     atomic_write_text,
 )
-from _shared.script_utils import load_optional_install_config
+from _shared.script_utils import setting
 
 # Accepts classic and next-gen Atlassian URLs for tickets, epics, and projects.
 # Examples:
@@ -66,7 +66,7 @@ def _validate_url(url: str, expected_base: str | None) -> None:
         )
     if expected_base and not url.startswith(expected_base.rstrip("/") + "/"):
         sys.exit(
-            f"ERROR: URL does not match JOURNALING_JIRA_BASE_URL "
+            f"ERROR: URL does not match the `Jira base URL` preference "
             f"({expected_base!r}): {url!r}.",
         )
 
@@ -182,7 +182,7 @@ def main() -> None:
         sys.exit("ERROR: --kind note requires --note or --note-file.")
 
     repo = find_journaling_repo_root(Path(__file__))
-    expected_base = load_optional_install_config("JOURNALING_JIRA_BASE_URL", start=repo)
+    expected_base = setting("Jira base URL")
     for url in args.url:
         _validate_url(url, expected_base)
 

@@ -1,4 +1,10 @@
-"""Shared helpers for journaling skill scripts (load tokens and install config from ``.env``)."""
+"""Shared helpers for journaling skill scripts.
+
+Secrets (the Slack token) come from the environment or ``<journaling home>/.env``.
+Every other setting (channels, Slack user ID, GitHub owners, Jira URL) lives in
+``context/preferences.md`` only; ``.env`` and environment variables are not read
+for them.
+"""
 
 from __future__ import annotations
 
@@ -8,19 +14,14 @@ import sys
 from pathlib import Path
 
 from _shared.journaling_repo import find_journaling_repo_root
+from _shared.preferences_file import get_preference
 
 # Slack token env vars: SLACK_* (team convention) or journaling-specific name.
 # Max 256 chars total to prevent ReDoS attacks
 _TOKEN_VAR_PATTERN = re.compile(r"^(SLACK_[A-Z0-9_]{1,120}|JOURNALING_SLACK_BOT_TOKEN)$", re.VERBOSE)
 
-# Any env var name we will read as install config. Token names are excluded.
-# Max 256 chars total to prevent ReDoS attacks
-_INSTALL_CONFIG_PATTERN = re.compile(
-    r"^JOURNALING_(?:SLACK_CHANNEL_ID(?:_[A-Z0-9_]{1,120})?|SLACK_USER_ID|JIRA_BASE_URL|GITHUB_OWNERS)$", re.VERBOSE
-)
-
-# Prefix for named Slack channel aliases (e.g. JOURNALING_SLACK_CHANNEL_ID_TEAM).
-_NAMED_CHANNEL_PREFIX = "JOURNALING_SLACK_CHANNEL_ID_"
+# Non-secret settings, read from context/preferences.md (never from .env).
+SETTINGS = ("Slack channel", "Slack channels", "Slack user ID", "GitHub owners", "Jira base URL")
 
 # Slack channel IDs are 9-11 characters long; cap at 20 to prevent ReDoS
 _CHANNEL_ID_RE = re.compile(r"^[CGD][A-Za-z0-9]{8,19}$")
@@ -56,95 +57,56 @@ def _iter_dotenv_pairs(env_path: Path):
         yield k.strip(), value.strip().strip("'\"")
 
 
-def load_optional_install_config(key: str, *, start: Path | None = None) -> str | None:
-    """Load a non-secret install config value (channel / user ID / Jira base URL).
+def setting(name: str) -> str | None:
+    """A non-secret setting from ``context/preferences.md``, or ``None`` when unset.
 
-    Checks ``os.environ`` first, then ``<journaling home>/.env``. Returns ``None`` if unset or missing file.
-
-    Supported keys:
-      - ``JOURNALING_SLACK_CHANNEL_ID`` (default channel)
-      - ``JOURNALING_SLACK_CHANNEL_ID_<NAME>`` (named alias, e.g. ``_TEAM``, ``_DEV_QA``)
-      - ``JOURNALING_SLACK_USER_ID``
-      - ``JOURNALING_JIRA_BASE_URL``
-      - ``JOURNALING_GITHUB_OWNERS`` (comma-separated orgs/users to scope GitHub activity)
+    ``name`` is one of ``SETTINGS``: ``Slack channel`` (default channel ID),
+    ``Slack channels`` (``team=C0…, dev-qa=C0…`` aliases), ``Slack user ID``,
+    ``GitHub owners`` (comma-separated) and ``Jira base URL``.
     """
 
-    if not _INSTALL_CONFIG_PATTERN.fullmatch(key):
-        raise ValueError(f"unsupported install config key: {key!r}")
-
-    v = os.environ.get(key, "").strip()
-    if v:
-        return v
-
-    env_path = find_dotenv(start)
-    if env_path is None:
-        return None
-
-    # Warn if .env file has overly permissive permissions (world-readable)
-    try:
-        stat_info = env_path.stat()
-        if stat_info.st_mode & 0o004:  # Check if world-readable
-            import warnings
-            warnings.warn(
-                f"WARNING: .env file {env_path} is world-readable; "
-                "consider restricting permissions (chmod 600).",
-                stacklevel=2,
-            )
-    except (OSError, AttributeError):
-        pass
-
-    for k, value in _iter_dotenv_pairs(env_path):
-        if k == key and value:
-            return value
-    return None
+    if name not in SETTINGS:
+        raise ValueError(f"unsupported setting: {name!r}")
+    return get_preference(find_journaling_repo_root(), name) or None
 
 
 def _normalize_channel_name(name: str) -> str:
-    """Normalize a user-provided channel alias to the env-var suffix form (upper + underscores)."""
+    """Normalize a channel alias to upper case with underscores (``dev-qa`` → ``DEV_QA``)."""
 
     cleaned = name.strip().upper().replace("-", "_").replace(" ", "_")
     # Strip any stray chars that aren't A-Z/0-9/_
     return re.sub(r"[^A-Z0-9_]", "", cleaned)
 
 
-def load_named_channels(*, start: Path | None = None) -> dict[str, str]:
-    """Return ``{name: channel_id}`` for every ``JOURNALING_SLACK_CHANNEL_ID_<NAME>`` set.
-
-    Reads ``os.environ`` overlaid on the nearest ``.env`` (env wins). ``name`` is the
-    raw suffix (e.g. ``TEAM``, ``DEV_QA``) — use :func:`resolve_channel_by_name` for
-    case-insensitive lookup. Does **not** include the default ``JOURNALING_SLACK_CHANNEL_ID``.
-    """
+def load_named_channels() -> dict[str, str]:
+    """``{NAME: channel_id}`` from the ``Slack channels:`` preference
+    (``team=C0123456780, dev-qa=C0123456781``). Names are normalized to upper case
+    with underscores; the default ``Slack channel`` is not included."""
 
     out: dict[str, str] = {}
-    env_path = find_dotenv(start)
-    if env_path is not None:
-        for k, value in _iter_dotenv_pairs(env_path):
-            if k.startswith(_NAMED_CHANNEL_PREFIX) and value:
-                out[k[len(_NAMED_CHANNEL_PREFIX):]] = value
-    for k, value in os.environ.items():
-        if k.startswith(_NAMED_CHANNEL_PREFIX) and value.strip():
-            out[k[len(_NAMED_CHANNEL_PREFIX):]] = value.strip()
+    for part in (setting("Slack channels") or "").split(","):
+        name, sep, cid = part.partition("=")
+        key = _normalize_channel_name(name)
+        if sep and key and cid.strip():
+            out[key] = cid.strip()
     return out
 
 
-def resolve_channel_by_name(user_name: str, *, start: Path | None = None) -> str | None:
-    """Look up a channel ID by human-provided alias (``dev-qa`` → ``JOURNALING_SLACK_CHANNEL_ID_DEV_QA``).
-
-    Returns the channel ID on match, else ``None``. The caller should fall back to
-    the default ``JOURNALING_SLACK_CHANNEL_ID`` and/or raise a helpful error.
-    """
+def resolve_channel_by_name(user_name: str) -> str | None:
+    """Look up a channel ID by human-provided alias (``dev-qa`` matches ``dev-qa=``
+    or ``dev_qa=`` in ``Slack channels:``). ``None`` when there is no such alias."""
 
     normalized = _normalize_channel_name(user_name)
     if not normalized:
         return None
-    channels = load_named_channels(start=start)
+    channels = load_named_channels()
     return channels.get(normalized)
 
 
-def list_channel_aliases(*, start: Path | None = None) -> list[str]:
-    """Return sorted alias names (the ``<NAME>`` part of ``JOURNALING_SLACK_CHANNEL_ID_<NAME>``)."""
+def list_channel_aliases() -> list[str]:
+    """Sorted alias names from the ``Slack channels:`` preference."""
 
-    return sorted(load_named_channels(start=start).keys())
+    return sorted(load_named_channels().keys())
 
 
 def validate_channel_id(channel: str) -> None:

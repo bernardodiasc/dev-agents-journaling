@@ -14,8 +14,8 @@ confirmed goes out (`references/draft.md`).
 
 2. **Confirm once**, unless the user's "save and post" already covered this exact
    text: show it and the target channel, then ask "Post to <channel>?". The default
-   channel is `JOURNALING_SLACK_CHANNEL_ID` ("my channel"); aliases like "team" map
-   to `JOURNALING_SLACK_CHANNEL_ID_TEAM` (`fetch_slack_messages.py --list-channels`).
+   channel is the `Slack channel:` preference ("my channel"); aliases like "team" map
+   through `Slack channels:` (`fetch_slack_messages.py --list-channels`).
 3. **On yes, post.** Pass text through a quoted heredoc, so `$`, backticks and `!`
    are never shell-expanded.
    ```bash

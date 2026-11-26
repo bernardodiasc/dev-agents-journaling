@@ -8,41 +8,19 @@ scripts lets a session in a git worktree update the main checkout's preferences.
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _shared.journaling_repo import find_journaling_repo_root
 from _shared.path_guard import atomic_write_text, read_text_limited
+from _shared.preferences_file import LINE, REL_PATH, find_key, get_preference, parse  # noqa: F401
 
-_REL_PATH = Path("context") / "preferences.md"
+_REL_PATH = REL_PATH
 _HEADER = "# Journaling preferences (gitignored; never commit)\n"
-_LINE = re.compile(r"^- ([^:]+):\s*(.*)$")
-
-
-def _parse(text: str) -> dict[str, str]:
-    prefs: dict[str, str] = {}
-    for line in text.splitlines():
-        m = _LINE.match(line)
-        if m:
-            prefs[m.group(1).strip()] = m.group(2).strip()
-    return prefs
-
-
-def _find(prefs: dict[str, str], key: str) -> str | None:
-    return next((k for k in prefs if k.casefold() == key.casefold()), None)
-
-
-def get_preference(repo: Path, key: str) -> str:
-    """One key's value from the home's preferences file, or "" when unset."""
-
-    path = repo / _REL_PATH
-    if not path.is_file():
-        return ""
-    prefs = _parse(read_text_limited(path, max_bytes=200_000))
-    k = _find(prefs, key)
-    return prefs[k] if k else ""
+_LINE = LINE
+_parse = parse
+_find = find_key
 
 
 def set_value(text: str, key: str, value: str) -> str:

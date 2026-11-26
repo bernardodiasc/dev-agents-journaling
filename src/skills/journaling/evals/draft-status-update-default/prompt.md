@@ -7,4 +7,4 @@ allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash]
 
 draft status update
 
-Input files: .env, entries/, updates/
+Input files: .env, context/preferences.md, entries/, updates/
