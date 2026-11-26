@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src/skills/journaling/scripts"))
 from github_status import has_engaged  # noqa: E402
-from status_context import review_queries, select_review_queue  # noqa: E402
+from status_context import review_queries, search_command, select_review_queue  # noqa: E402
 
 
 def pr(num, repo="acme/api", draft=False):
@@ -28,6 +28,20 @@ class ReviewQueriesTest(unittest.TestCase):
     def test_people_and_repos_skip_my_own_prs(self):
         for why, args in review_queries(["acme"], ["alice"], ["acme/api"])[1:]:
             self.assertIn("-author:@me", args, why)
+
+
+class SearchCommandTest(unittest.TestCase):
+    def test_output_flags_come_before_the_raw_query(self):
+        cmd = search_command("prs", ["--repo", "acme/api", "--state", "open", "--", "-author:@me"])
+        sep = cmd.index("--")
+        self.assertEqual(cmd[sep:], ["--", "-author:@me"])
+        self.assertIn("--json", cmd[:sep])
+        self.assertIn("--limit", cmd[:sep])
+
+    def test_query_without_separator_keeps_flags_at_the_end(self):
+        cmd = search_command("prs", ["--author", "alice"])
+        self.assertNotIn("--", cmd)
+        self.assertEqual(cmd[:5], ["gh", "search", "prs", "--author", "alice"])
 
 
 class SelectReviewQueueTest(unittest.TestCase):

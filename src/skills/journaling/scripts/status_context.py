@@ -93,8 +93,19 @@ def resolve_since(raw: str, repo: Path) -> tuple[datetime, str]:
 
 # --------------------------------------------------------------------------- github
 
+def search_command(kind: str, args: list[str]) -> list[str]:
+    """``gh search`` argv. Output flags go before a bare ``--``: anything after it is
+    raw query text, so flags placed there turn into search terms and gh fails."""
+
+    out = ["--json", _FIELDS, "--limit", str(GH_LIMIT)]
+    if "--" in args:
+        i = args.index("--")
+        return ["gh", "search", kind, *args[:i], *out, *args[i:]]
+    return ["gh", "search", kind, *args, *out]
+
+
 def _gh_search(kind: str, args: list[str]) -> list[dict] | None:
-    cmd = ["gh", "search", kind, *args, "--json", _FIELDS, "--limit", str(GH_LIMIT)]
+    cmd = search_command(kind, args)
     try:
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=GH_TIMEOUT_SECONDS, check=False)
     except (OSError, subprocess.TimeoutExpired):
