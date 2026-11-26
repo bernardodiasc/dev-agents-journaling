@@ -1,7 +1,9 @@
 """Render a Markdown report or plan file into its Slack-mrkdwn sibling ``.slack.txt``.
 
-Called by ``post_slack_message.py`` just before posting. The produced ``.slack.txt`` is
-left on disk as a *receipt* — its existence means the ``.md`` was delivered to Slack.
+``post_slack_message.py --file`` renders through ``status_render.render_markdown_post``,
+which first shortens saved status tags to their circles and adds a legend, then calls
+:func:`render_markdown_to_slack`. The ``.slack.txt`` it leaves on disk is a *receipt*:
+its existence means the ``.md`` was delivered to Slack. This CLI previews the same text.
 
 Conversion rules (Slack mrkdwn, not GitHub Markdown):
   - ``#``/``##``/``###`` headings  → ``*text*`` on its own line (inner ``**`` / ``__`` stripped first)
@@ -160,8 +162,10 @@ def main() -> None:
     if src.suffix.lower() != ".md":
         sys.exit(f"ERROR: expected a .md file, got {src.suffix!r}.")
 
+    from status_render import render_markdown_post  # local: status_render imports this module
+
     md_text = read_text_limited(src, max_bytes=MAX_READ_BYTES_FOR_SLACK_POST)
-    slack_text = render_markdown_to_slack(md_text)
+    slack_text = render_markdown_post(md_text)
 
     if args.stdout:
         print(slack_text)

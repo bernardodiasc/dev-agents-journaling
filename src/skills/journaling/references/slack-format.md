@@ -108,6 +108,13 @@ handful of blocks so it reads like a normal message:
 
 Block Kit only exists in bot posts; pasted drafts stay as tagged mrkdwn (with words).
 
+## Plans and reports (`--file`)
+
+A `.md` posted with `--file` goes out as mrkdwn, not Block Kit, but reads the same
+way: its saved tags shrink to circles (`repo#12 🟢`, `🟠` for failing CI, labels
+kept) and a legend of the statuses used follows the list on its own line. The `.md`
+keeps the full tags; the `.slack.txt` receipt holds exactly what was posted.
+
 ## Mentions and IDs
 
 - User: `<@U0123456789>` (member IDs start with `U`, no `@` in the ID).

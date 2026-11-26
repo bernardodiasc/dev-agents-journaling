@@ -32,8 +32,9 @@ confirmed goes out (`references/draft.md`).
    line under it (period and counts), then one rich-text list and a legend of the
    statuses used (`references/slack-format.md`). It saves the post under `updates/`
    (the start of the next period) and clears the saved draft only when the posted
-   text is that draft, so another session's pending draft survives. `--file` writes
-   the `.slack.txt` sibling, the receipt that it was posted. Add `--channel-name
+   text is that draft, so another session's pending draft survives. `--file` shows each
+   link's circle with the legend below, like a status update, and writes the
+   `.slack.txt` sibling, the receipt that it was posted. Add `--channel-name
    team` for an alias, `--thread-ts <ts>` to reply in a thread, `--no-blocks` for
    plain text. Link previews are off.
 4. **After posting**, run the kind's own step if it has one (a status update is

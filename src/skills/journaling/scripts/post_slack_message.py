@@ -1,7 +1,8 @@
 """Post a message to Slack using ``chat.postMessage`` (stdlib only).
 
 If ``--file`` points to a ``.md`` (report or plan), renders the Slack-mrkdwn sibling
-``.slack.txt`` just-in-time and posts that. The sibling is left on disk as a receipt:
+``.slack.txt`` just-in-time and posts that: saved status tags shrink to their circles
+(``repo#12 🟢``) with a legend of the statuses used below, as in status updates. The sibling is left on disk as a receipt:
 its presence indicates the file was posted.
 
 Inline / stdin / non-``.md`` bodies are treated as Slack mrkdwn already; bare GitHub
@@ -46,8 +47,8 @@ from _shared.script_utils import (
     validate_token_env_var,
 )
 
-from render_slack_from_markdown import render_markdown_to_slack, slackify_links  # noqa: E402
-from status_render import render_payload, settle_saved_draft  # noqa: E402
+from render_slack_from_markdown import slackify_links  # noqa: E402
+from status_render import render_markdown_post, render_payload, settle_saved_draft  # noqa: E402
 
 SLACK_API_URL = "https://slack.com/api/chat.postMessage"
 SLACK_PERMALINK_URL = "https://slack.com/api/chat.getPermalink"
@@ -147,7 +148,7 @@ def _resolve_body(repo_root: Path, args: argparse.Namespace) -> tuple[str, Path 
         src = resolve_under_repo(repo_root, args.file)
         if src.suffix.lower() == ".md":
             md_text = read_text_limited(src, max_bytes=MAX_READ_BYTES_FOR_SLACK_POST)
-            slack_text = render_markdown_to_slack(md_text)
+            slack_text = render_markdown_post(md_text)
             sibling = resolve_write_path_under_repo(
                 repo_root, str(src.with_suffix(".slack.txt").relative_to(repo_root)),
             )

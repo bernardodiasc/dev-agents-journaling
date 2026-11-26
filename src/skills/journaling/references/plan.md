@@ -81,7 +81,8 @@ and what goes in them differ:
 
 Tag it before showing and before saving, so every link carries its live state
 (`🟢 approved`, `🔴 changes requested`, `🟠 CI failing`…). Re-tagging refreshes old
-tags instead of doubling them, so re-run it on a plan saved the evening before:
+tags instead of doubling them, so re-run it on a plan saved the evening before.
+The saved plan keeps the words; the Slack post shows circles plus a legend:
 
 ```bash
 python3 $SKILL/scripts/status_render.py --no-save < draft.md \

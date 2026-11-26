@@ -36,7 +36,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from github_status import CI_FAILING, GITHUB_URL, ItemStatus, canonical, fetch_statuses, short_label  # noqa: E402
-from render_slack_from_markdown import slackify_links  # noqa: E402
+from render_slack_from_markdown import render_markdown_to_slack, slackify_links  # noqa: E402
 from _shared.journaling_repo import find_journaling_repo_root  # noqa: E402
 from _shared.path_guard import atomic_write_text, read_text_limited  # noqa: E402
 
@@ -158,6 +158,51 @@ _INLINE = re.compile(
 _LEGEND_ORDER = ["🟣", "🟢", "🟡", "🔴", "⚪", "🔵", "⚫", "🟠"]
 _WORD_ORDER = ["merged", "completed", "approved", "in review", "changes requested", "draft",
                "open", "closed", "not planned", "CI failing"]
+
+
+def legend(used: set[tuple[str, str]]) -> str:
+    """``🟢 approved   🟡 in review   🟠 CI failing`` for the (emoji, state) pairs used."""
+
+    by_circle: dict[str, list[str]] = {}
+    for emoji, word in sorted(used, key=lambda u: _WORD_ORDER.index(u[1]) if u[1] in _WORD_ORDER else 99):
+        by_circle.setdefault(emoji, []).append(word)
+    return "   ".join(f"{e} {'/'.join(by_circle[e])}" for e in _LEGEND_ORDER if e in by_circle)
+
+
+_TAG_STATE = re.compile(r"(?P<emoji>" + _STATUS_EMOJI + r")[ \t]+(?P<word>" + _STATUS_WORDS + r")")
+_TAG_CI = re.compile(_CI_TAG)
+_TAG_LABEL = re.compile(r"`[^`\n]+`")
+
+
+def compact_tags(text: str) -> tuple[str, set[tuple[str, str]]]:
+    """Shorten saved tags to their circles (``URL 🟢 approved`` → ``URL 🟢``), the way
+    status-update posts show them, and return the (emoji, state) pairs for the legend."""
+
+    used: set[tuple[str, str]] = set()
+
+    def sub(m: re.Match) -> str:
+        url, tag = m.group("url"), m.group("tag") or ""
+        marks = []
+        state = _TAG_STATE.search(tag)
+        if state:
+            marks.append(state.group("emoji"))
+            used.add((state.group("emoji"), state.group("word")))
+        if _TAG_CI.search(tag):
+            marks.append(CI_FAILING[0])
+            used.add(CI_FAILING)
+        marks += _TAG_LABEL.findall(tag)
+        return " ".join([url, *marks])
+
+    return _URL_WITH_TAG.sub(sub, text), used
+
+
+def render_markdown_post(md_text: str) -> str:
+    """A tagged plan/report ``.md`` as the Slack mrkdwn a ``--file`` post sends:
+    circles after each link and the legend of the statuses used below the list."""
+
+    body, used = compact_tags(md_text)
+    text = render_markdown_to_slack(body).rstrip("\n")
+    return f"{text}\n\n{legend(used)}" if used else text
 
 
 def _txt(text: str, **style) -> dict:
@@ -294,12 +339,8 @@ def build_blocks(draft: str, statuses: dict[str, ItemStatus], *, context: str | 
     flush_para()
     flush_rich()
 
-    by_circle: dict[str, list[str]] = {}
-    for emoji, word in sorted(used, key=lambda u: _WORD_ORDER.index(u[1]) if u[1] in _WORD_ORDER else 99):
-        by_circle.setdefault(emoji, []).append(word)
-    legend = [f"{e} {'/'.join(by_circle[e])}" for e in _LEGEND_ORDER if e in by_circle]
-    if legend:
-        blocks += _context(["   ".join(legend)])
+    if used:
+        blocks += _context([legend(used)])
 
     if len(blocks) > MAX_BLOCKS:
         compact = annotate(draft, statuses, style="slack")
