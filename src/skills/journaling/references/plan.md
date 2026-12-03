@@ -82,7 +82,8 @@ and what goes in them differ:
   follow-ups filed from it. Other scopes wait until the user asks for them; 🙋 On
   me and reviews stay. Without a priority, Next covers every front.
 - **No history.** Earlier posts in the channel already carry what happened and why:
-  no "where things stand", no recap of yesterday, no reasons, no counts.
+  no "where things stand", no recap of yesterday, no reasons, no counts. The post's
+  grey line under the header (item counts per section) comes from the script.
 - **Nothing internal.** Session ids, workflow notes, archive lists and the
   coordinator's tracking tables go in `plans/handoff-YYYY-MM-DD.md`
   (`references/workload.md`), never in the plan.

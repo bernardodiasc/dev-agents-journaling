@@ -94,26 +94,25 @@ approval → 🟢.
 Plus `🟠 CI failing` for open PRs with failing checks and up to 3 labels as `` `label` ``. Every status is a circle in GitHub's colors; states sharing a circle share one legend entry (`🟣 merged/completed`).
 Re-rendering strips old tags first, so statuses are always current at post time.
 
-## Block Kit (status update posts)
+## Block Kit (bot posts)
 
-`post_slack_message.py --status-update` sends `blocks` + fallback `text`, kept to a
-handful of blocks so it reads like a normal message:
+`post_slack_message.py --status-update` and `--file <plan or report>.md` send `blocks`
++ fallback `text`, kept to a handful of blocks so it reads like a normal message:
 
-1. `header` — the first `*line*` of the draft
-2. `context` — `--context` (period + counts)
+1. `header` — the first `*line*` of the draft (`# title` of a `.md`)
+2. `context` — `--context`; else an `_italic_` line right under the title; else, for
+   a plan, its item counts per section (`1 priority · 3 on me · 4 next`)
 3. `rich_text` — bold section titles and `rich_text_list` bullets; each GitHub link is
    `repo#12` followed by its status circle (`🟡`), `🟠` for failing CI and `label`s in code style
    (paragraphs such as a context line render the same way, inside the list block)
 4. `context` — legend of only the statuses that appear (`🟣 merged   🟡 in review`)
 
+Mentions (`<#C…>`, `<@U…>`, `<!here>`) become real channel/user links in the blocks.
 Block Kit only exists in bot posts; pasted drafts stay as tagged mrkdwn (with words).
 
-## Plans and reports (`--file`)
-
-A `.md` posted with `--file` goes out as mrkdwn, not Block Kit, but reads the same
-way: its saved tags shrink to circles (`repo#12 🟢`, `🟠` for failing CI, labels
-kept) and a legend of the statuses used follows the list on its own line. The `.md`
-keeps the full tags; the `.slack.txt` receipt holds exactly what was posted.
+A plan or report `.md` keeps its full tags; the post looks every status up again. Its
+fallback text (and `.slack.txt` receipt) shows circles (`repo#12 🟢`) and the legend
+on its own line.
 
 ## Mentions and IDs
 

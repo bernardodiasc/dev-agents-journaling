@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src/skills/journaling/scripts"))
-from status_render import render_markdown_post  # noqa: E402
+from github_status import ItemStatus  # noqa: E402
+from status_render import plan_subtitle, render_markdown_payload, render_markdown_post  # noqa: E402
 
 PLAN = """# Plan · Tue 17 Nov
 
@@ -48,6 +49,57 @@ class PlanPostRenderTest(unittest.TestCase):
             render_markdown_post(md),
             "*Report*\n\n- Did *things* <https://github.com/acme/api/pull/9|api#9>",
         )
+
+
+LIVE = {
+    "https://github.com/acme/api/pull/12": ItemStatus("pr", "api#12", "🟣", "merged"),
+    "https://github.com/acme/billing/pull/80": ItemStatus("pr", "billing#80", "🟡", "in review"),
+    "https://github.com/acme/api/issues/41": ItemStatus("issue", "api#41", "🔵", "open"),
+}
+
+
+class PlanBlocksTest(unittest.TestCase):
+    """A plan .md posts as the same Block Kit message a status update does."""
+
+    def payload(self, md, **kw):
+        return render_markdown_payload(md, statuses=LIVE, **kw)
+
+    def test_header_subtitle_list_and_legend_like_a_status_update(self):
+        md = PLAN.replace("# Plan · Tue 17 Nov\n", "# Plan · Tue 17 Nov\n_Continuing billing webhooks_\n")
+        blocks = self.payload(md)["blocks"]
+        self.assertEqual([b["type"] for b in blocks], ["header", "context", "rich_text", "context"])
+        self.assertEqual(blocks[0]["text"]["text"], "Plan · Tue 17 Nov")
+        self.assertEqual(blocks[1]["elements"][0]["text"], "Continuing billing webhooks")
+        self.assertEqual(blocks[-1]["elements"][0]["text"], "🟣 merged   🟡 in review   🔵 open")
+
+    def test_context_flag_overrides_the_subtitle_line(self):
+        blocks = self.payload("# Plan\n_From the file_\n\n## Next\n- Item\n", context="From the flag")["blocks"]
+        self.assertEqual(blocks[1]["elements"][0]["text"], "From the flag")
+        self.assertNotIn("From the file", str(blocks))
+
+    def test_live_status_replaces_the_saved_tag(self):
+        blocks = self.payload(PLAN)["blocks"]
+        first = blocks[1]["elements"][1]["elements"][0]["elements"]
+        self.assertEqual(first[1:3], [{"type": "link", "url": "https://github.com/acme/api/pull/12", "text": "api#12"},
+                                      {"type": "text", "text": " 🟣"}])
+
+    def test_fallback_text_is_the_compact_post_with_live_circles(self):
+        text = self.payload(PLAN)["text"]
+        self.assertIn("<https://github.com/acme/api/pull/12|api#12> 🟣 — with Alice", text)
+        self.assertTrue(text.endswith("🟣 merged   🟡 in review   🔵 open"))
+
+
+class PlanSubtitleTest(unittest.TestCase):
+    def test_counts_items_per_section_like_a_status_update_context_line(self):
+        self.assertEqual(plan_subtitle(PLAN), "2 priority · 2 next")
+
+    def test_sections_repeated_across_groups_add_up_in_first_seen_order(self):
+        md = ("# Plan · Thu 3 Dec\n\n## Team\nScope.\n### 🙋 On me\n- A\n### 🔨 Next\n- B\n- C\n"
+              "\n---\n\n## Others\n### 🙋 On me\n- D\n### ⏳ Waiting on review\n- E\n")
+        self.assertEqual(plan_subtitle(md), "2 on me · 2 next · 1 waiting on review")
+
+    def test_a_written_subtitle_wins(self):
+        self.assertIsNone(plan_subtitle("# Plan\n_Hand-written_\n\n## Next\n- A\n"))
 
 
 if __name__ == "__main__":

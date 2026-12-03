@@ -68,6 +68,7 @@ _URL_WITH_TAG = re.compile(
     r"(?:[ \t]+" + _CI_TAG + r")?(?:[ \t]+`[^`\n]+`)*|[ \t]+" + _CI_TAG + r"(?:[ \t]+`[^`\n]+`)*)?"
 )
 _TITLE = re.compile(r"^\*([^*\n]+)\*\s*$")
+_SUBTITLE = re.compile(r"^_([^_\n]+)_\s*$")
 _BULLET = re.compile(r"^\s*[•\-]\s+(.*)$")
 _TRAILING_PUNCT = ".,;:!?"
 
@@ -309,7 +310,10 @@ def _line_elements(line: str, statuses: dict[str, ItemStatus], used: set) -> lis
 
 def build_blocks(draft: str, statuses: dict[str, ItemStatus], *, context: str | None = None) -> list[dict]:
     """Compact layout: header, grey context, one rich_text block per run of sections
-    (bold titles + tight bullet lists, ``repo#12 🟡`` links), legend footer."""
+    (bold titles + tight bullet lists, ``repo#12 🟡`` links), legend footer.
+
+    The grey context line is ``context`` or, without it, an ``_italic_`` line right
+    under the header (how a saved plan carries its subtitle)."""
 
     blocks: list[dict] = []
     para: list[str] = []
@@ -317,6 +321,7 @@ def build_blocks(draft: str, statuses: dict[str, ItemStatus], *, context: str | 
     bullets: list[dict] = []       # pending rich_text_list items
     used: set[str] = set()
     seen_header = False
+    after_header = False
 
     def flush_bullets():
         if bullets:
@@ -344,12 +349,17 @@ def build_blocks(draft: str, statuses: dict[str, ItemStatus], *, context: str | 
             continue
         title = _TITLE.match(line)
         if title and not seen_header:
-            seen_header = True
+            seen_header = after_header = True
             blocks.append({"type": "header",
                            "text": {"type": "plain_text", "text": title.group(1).strip()[:HEADER_MAX], "emoji": True}})
-            if context:
-                blocks += _context([context])
             continue
+        subtitle = _SUBTITLE.match(line) if after_header else None
+        if after_header:
+            after_header = False
+            if context or subtitle:
+                blocks += _context([context or subtitle.group(1).strip()])
+            if subtitle:
+                continue
         seen_header = True
         if title:
             flush_para()
@@ -365,6 +375,8 @@ def build_blocks(draft: str, statuses: dict[str, ItemStatus], *, context: str | 
                             "elements": _line_elements(bullet.group(1), statuses, used)})
             continue
         para.append(line)
+    if after_header and context:
+        blocks += _context([context])
     flush_para()
     flush_rich()
 
@@ -376,6 +388,43 @@ def build_blocks(draft: str, statuses: dict[str, ItemStatus], *, context: str | 
         chunks = [c for c in re.split(r"\n\s*\n", compact) if c.strip()]
         blocks = [_section(c) for c in chunks][:MAX_BLOCKS]
     return blocks
+
+
+_MD_HEADING = re.compile(r"^\s{0,3}#{2,6}\s+(.+?)\s*#*\s*$")
+_MD_TITLE_SUBTITLE = re.compile(r"\A\s*#\s+[^\n]+\n_[^_\n]+_\s*(?:\n|\Z)")
+_EMOJI_LEAD = re.compile(r"^[^\w<]+")
+
+
+def plan_subtitle(md_text: str) -> str | None:
+    """A plan's grey line, counted like a status update's: ``2 on me · 4 next``.
+
+    Items (bullets) per section, sections of the same name added up across groups,
+    in first-seen order; sections without items (group headings) don't count.
+    None when the plan writes its own ``_italic_`` line under the title."""
+
+    if _MD_TITLE_SUBTITLE.match(md_text):
+        return None
+    counts: dict[str, int] = {}
+    section = None
+    for line in md_text.splitlines():
+        heading = _MD_HEADING.match(line)
+        if heading:
+            section = _EMOJI_LEAD.sub("", heading.group(1)).strip().lower()
+        elif section and _BULLET.match(line):
+            counts[section] = counts.get(section, 0) + 1
+    return " · ".join(f"{n} {name}" for name, n in counts.items()) or None
+
+
+def render_markdown_payload(md_text: str, *, context: str | None = None,
+                            statuses: dict[str, ItemStatus] | None = None) -> dict:
+    """A plan/report ``.md`` as the Block Kit message a status update posts:
+    ``{"text": compact mrkdwn fallback (circles + legend), "blocks": [...]}``.
+    Statuses are looked up live unless given."""
+
+    if statuses is None:
+        statuses = fetch_statuses(github_urls(md_text))
+    return {"text": render_markdown_post(annotate(md_text, statuses)),
+            "blocks": build_blocks(render_markdown_to_slack(md_text, bare_urls=True), statuses, context=context)}
 
 
 def render_payload(draft: str, *, context: str | None = None) -> dict:

@@ -1,9 +1,11 @@
 """Post a message to Slack using ``chat.postMessage`` (stdlib only).
 
-If ``--file`` points to a ``.md`` (report or plan), renders the Slack-mrkdwn sibling
-``.slack.txt`` just-in-time and posts that: saved status tags shrink to their circles
-(``repo#12 🟢``) with a legend of the statuses used below, as in status updates. The sibling is left on disk as a receipt:
-its presence indicates the file was posted.
+If ``--file`` points to a ``.md`` (report or plan), posts it as the same Block Kit
+message a status update gets: header, grey subtitle, rich-text list with live status
+circles, legend. The subtitle is ``--context``, else an ``_italic_`` line under the
+title, else (plans) the item counts per section. Compact mrkdwn is the fallback
+text, saved as the ``.slack.txt`` sibling (+ ``.blocks.json``), left on disk as a
+receipt: its presence indicates the file was posted.
 
 Inline / stdin / non-``.md`` bodies are treated as Slack mrkdwn already; bare GitHub
 PR/issue URLs are turned into short ``<url|repo#123>`` links before posting.
@@ -48,7 +50,7 @@ from _shared.script_utils import (
 )
 
 from render_slack_from_markdown import slackify_links  # noqa: E402
-from status_render import render_markdown_post, render_payload, settle_saved_draft  # noqa: E402
+from status_render import plan_subtitle, render_markdown_payload, render_markdown_post, render_payload, settle_saved_draft  # noqa: E402
 
 SLACK_API_URL = "https://slack.com/api/chat.postMessage"
 SLACK_PERMALINK_URL = "https://slack.com/api/chat.getPermalink"
@@ -133,8 +135,8 @@ def get_permalink(token: str, channel: str, ts: str) -> str | None:
     return link if isinstance(link, str) and link.startswith("https://") else None
 
 
-def _resolve_body(repo_root: Path, args: argparse.Namespace) -> tuple[str, Path | None]:
-    """Return (message text, *pending* slack-sibling path or None).
+def _resolve_body(repo_root: Path, args: argparse.Namespace) -> tuple[str, Path | None, list | None]:
+    """Return (message text, *pending* slack-sibling path or None, blocks or None).
 
     The sibling is **not written here** — :func:`_write_sibling_receipt` writes it
     right before a successful post so the "exists ⇒ delivered" invariant holds.
@@ -142,19 +144,24 @@ def _resolve_body(repo_root: Path, args: argparse.Namespace) -> tuple[str, Path 
     """
 
     if args.message:
-        return slackify_links(args.message), None
+        return slackify_links(args.message), None, None
 
     if args.file:
         src = resolve_under_repo(repo_root, args.file)
         if src.suffix.lower() == ".md":
             md_text = read_text_limited(src, max_bytes=MAX_READ_BYTES_FOR_SLACK_POST)
-            slack_text = render_markdown_post(md_text)
             sibling = resolve_write_path_under_repo(
                 repo_root, str(src.with_suffix(".slack.txt").relative_to(repo_root)),
             )
-            return slack_text, sibling
+            if args.no_blocks:
+                return render_markdown_post(md_text), sibling, None
+            context = args.context
+            if context is None and src.name.startswith("plan-"):
+                context = plan_subtitle(md_text)  # "2 on me · 4 next", unless the plan wrote one
+            payload = render_markdown_payload(md_text, context=context)
+            return payload["text"], sibling, payload["blocks"]
         # Already Slack text (.slack.txt or other) — label bare links, no receipt to write
-        return slackify_links(read_text_limited(src, max_bytes=MAX_READ_BYTES_FOR_SLACK_POST)), None
+        return slackify_links(read_text_limited(src, max_bytes=MAX_READ_BYTES_FOR_SLACK_POST)), None, None
 
     if not sys.stdin.isatty():
         data = sys.stdin.read()
@@ -162,7 +169,7 @@ def _resolve_body(repo_root: Path, args: argparse.Namespace) -> tuple[str, Path 
             sys.exit(
                 f"ERROR: stdin input exceeds max read size ({MAX_READ_BYTES_FOR_SLACK_POST} bytes).",
             )
-        return slackify_links(data), None
+        return slackify_links(data), None, None
 
     sys.exit("ERROR: provide a positional message, --file, or pipe stdin.")
 
@@ -241,12 +248,13 @@ def main() -> None:
     parser.add_argument(
         "--no-blocks",
         action="store_true",
-        help="With --status-update: post tagged mrkdwn text instead of Block Kit.",
+        help="With --status-update or a .md --file: post mrkdwn text instead of Block Kit.",
     )
     parser.add_argument(
         "--context",
         default=None,
-        help="With --status-update: small grey line under the header (e.g. period + counts).",
+        help="With --status-update or a .md --file: small grey line under the header "
+        "(e.g. period + counts). A .md can carry it as an _italic_ line under its title.",
     )
     parser.add_argument(
         "--dry-run",
@@ -283,7 +291,7 @@ def main() -> None:
         text, pending_sibling = payload["text"], None
         blocks = None if args.no_blocks else payload["blocks"]
     else:
-        text, pending_sibling = _resolve_body(repo, args)
+        text, pending_sibling, blocks = _resolve_body(repo, args)
 
     posted_draft = raw_draft if raw_draft is not None else text  # before any mention
     user_id = setting("Slack user ID")
@@ -336,6 +344,9 @@ def main() -> None:
         # Write the receipt *after* a successful post.
         if pending_sibling is not None:
             _write_sibling_receipt(pending_sibling, text)
+            if blocks:
+                atomic_write_text(pending_sibling.with_name(pending_sibling.name.replace(".slack.txt", ".blocks.json")),
+                                  json.dumps(blocks, ensure_ascii=False, indent=2))
         status_receipt = None
         draft_pending = False
         if args.status_update:

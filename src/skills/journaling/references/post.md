@@ -25,18 +25,18 @@ confirmed goes out (`references/draft.md`).
    *Status update · Thu Nov 12*
    ...
    EOF
-   # Plan or report: the .md is converted to mrkdwn at post time
+   # Plan or report: the same Block Kit message, built from the .md at post time
    python3 $SKILL/scripts/post_slack_message.py --file plans/plan-2026-11-12.md
    ```
-   `--status-update` makes the first `*line*` the header, `--context` a small grey
-   line under it (period and counts), then one rich-text list and a legend of the
-   statuses used (`references/slack-format.md`). It saves the post under `updates/`
-   (the start of the next period) and clears the saved draft only when the posted
-   text is that draft, so another session's pending draft survives. `--file` shows each
-   link's circle with the legend below, like a status update, and writes the
-   `.slack.txt` sibling, the receipt that it was posted. Add `--channel-name
-   team` for an alias, `--thread-ts <ts>` to reply in a thread, `--no-blocks` for
-   plain text. Link previews are off.
+   Both make the first title the header, a small grey line under it, then one
+   rich-text list and a legend of the statuses used (`references/slack-format.md`).
+   The grey line is `--context` (a status update's period and counts); a plan
+   without it gets its item counts per section. `--status-update` saves the post
+   under `updates/` (the start of the next period) and clears the saved draft only
+   when the posted text is that draft, so another session's pending draft survives.
+   `--file` writes the `.slack.txt` sibling (+ `.blocks.json`), the receipt that it
+   was posted. Add `--channel-name team` for an alias, `--thread-ts <ts>` to reply
+   in a thread, `--no-blocks` for plain text. Link previews are off.
 4. **After posting**, run the kind's own step if it has one (a status update is
    captured to `entries/`: `references/status-update.md`).
 5. **Report back** in one line with the permalink the script prints. If it notes a

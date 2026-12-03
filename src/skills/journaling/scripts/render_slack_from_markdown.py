@@ -1,9 +1,10 @@
 """Render a Markdown report or plan file into its Slack-mrkdwn sibling ``.slack.txt``.
 
-``post_slack_message.py --file`` renders through ``status_render.render_markdown_post``,
-which first shortens saved status tags to their circles and adds a legend, then calls
-:func:`render_markdown_to_slack`. The ``.slack.txt`` it leaves on disk is a *receipt*:
-its existence means the ``.md`` was delivered to Slack. This CLI previews the same text.
+``post_slack_message.py --file`` posts Block Kit (``status_render.render_markdown_payload``)
+with ``status_render.render_markdown_post`` as fallback text: saved status tags shortened
+to their circles, a legend, then :func:`render_markdown_to_slack`. The ``.slack.txt`` it
+leaves on disk is a *receipt*: its existence means the ``.md`` was delivered to Slack.
+This CLI previews that fallback text.
 
 Conversion rules (Slack mrkdwn, not GitHub Markdown):
   - ``#``/``##``/``###`` headings  → ``*text*`` on its own line (inner ``**`` / ``__`` stripped first)
@@ -103,7 +104,7 @@ def _heading_plain_title(raw_title: str) -> str:
     return t.strip()
 
 
-def _convert_line(line: str, *, in_code: bool) -> str:
+def _convert_line(line: str, *, in_code: bool, bare_urls: bool = False) -> str:
     if in_code:
         return line
     m = _HEADING.match(line)
@@ -111,14 +112,18 @@ def _convert_line(line: str, *, in_code: bool) -> str:
         inner = _heading_plain_title(m.group(2))
         return f"*{inner}*"
     line = _MD_LINK.sub(lambda mo: f"<{mo.group(2)}|{mo.group(1)}>", line)
-    line = _BARE_URL.sub(_bare_url_to_slack, line)
+    if not bare_urls:
+        line = _BARE_URL.sub(_bare_url_to_slack, line)
     line = _BOLD_STAR.sub(r"*\1*", line)
     line = _BOLD_UNDER.sub(r"*\1*", line)
     return line
 
 
-def render_markdown_to_slack(md_text: str) -> str:
-    """Public helper used by ``post_slack_message.py`` to render in-process."""
+def render_markdown_to_slack(md_text: str, *, bare_urls: bool = False) -> str:
+    """Public helper used by ``post_slack_message.py`` to render in-process.
+
+    ``bare_urls`` leaves bare URLs as they are (for ``status_render.build_blocks``,
+    which turns each GitHub URL into a ``repo#12`` link with its live status)."""
 
     out: list[str] = []
     in_code = False
@@ -127,7 +132,7 @@ def render_markdown_to_slack(md_text: str) -> str:
             in_code = not in_code
             out.append(raw)
             continue
-        out.append(_convert_line(raw, in_code=in_code))
+        out.append(_convert_line(raw, in_code=in_code, bare_urls=bare_urls))
     text = "\n".join(out)
     # Collapse >2 blank lines (Slack renders each blank line as a gap).
     return re.sub(r"\n{3,}", "\n\n", text)
