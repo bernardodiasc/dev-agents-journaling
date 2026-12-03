@@ -14,7 +14,17 @@ and post it then or any time later. Times show how a day flows.
               and unread GitHub notifications (1 re-review on you).
               Open sessions: ✅ api#12 retry backoff (merged) → archive;
               ⏳ billing#80 webhooks → carry over, Bob is reviewing.
-              Draft plan for Wed 18 Nov:
+              Your last post was yesterday's plan, so a status update comes first:
+              ```
+              *Status update · Wed Nov 18*
+
+              *✅ Done*
+              • Retry backoff https://github.com/acme/api/pull/12
+
+              *⏳ Waiting on review*
+              • Billing webhooks https://github.com/acme/billing/pull/80
+              ```
+              Then the plan for Wed 18 Nov:
               ```
               # Plan · Wed 18 Nov
               ## ⭐ Priority
@@ -23,12 +33,15 @@ and post it then or any time later. Times show how a day flows.
               - Review the search ranking fix https://github.com/acme/search/pull/14
               - Review open docs PRs https://github.com/acme/docs/pull/40
               ## 🔨 Next
+              - Continue billing webhooks: retries https://github.com/acme/billing/pull/80
               - Cache invalidation for v2 (follow-up) https://github.com/acme/docs/issues/41
               ```
-              Archive api#12, save and post to #my-updates, and start
-              🔨 billing#5 invoice export and 🔍 search#14 ranking fix?
+              Archive api#12, save both and post them to #my-updates (status update,
+              then plan), and start 🔨 billing#5 invoice export and 🔍 search#14
+              ranking fix?
 09:04 you:    yes
-09:05 claude: Archived api#12 · saved plans/plan-2026-11-18.md · posted
+09:05 claude: Archived api#12 · saved updates/draft.txt and plans/plan-2026-11-18.md ·
+              posted https://acme.slack.com/archives/C…/p… and
               https://acme.slack.com/archives/C…/p… · started both subsessions.
 
 11:40 you:    pull #team since yesterday
@@ -87,7 +100,7 @@ chips) with short `repo#123` links and no link previews.
 | "draft status update" / "weekly update" | Slack-formatted update in a code block, built from `gh` activity + journal + chat; saved on your yes |
 | "post status update" / "post the plan" | One confirmation, then posts the saved draft to your channel via your Slack bot |
 | "log that I merged #412" | Appends to `entries/YYYY-MM-DD.md` |
-| "plan my day" / "let's get started" | This session becomes the day's coordinator: catch-up, open sessions synced against GitHub, then the plan (incl. PRs waiting on your review) → `plans/` |
+| "plan my day" / "let's get started" | This session becomes the day's coordinator: catch-up, open sessions synced against GitHub, a status update of what moved, then the plan (incl. PRs waiting on your review) → `updates/`, `plans/` |
 | "sync the board" / "hand off to tomorrow" | A daily coordinator session with one subsession per deliverable, status emoji on titles checked against GitHub, and a handoff → `plans/` |
 | "pull #team from yesterday" | Slack history → `context/` |
 | "manager report for last two weeks" | manager / self / team / qa reports → `reports/` |
