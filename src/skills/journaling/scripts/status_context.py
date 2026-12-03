@@ -16,6 +16,9 @@ Prints a compact, model-friendly digest:
      (subscribed activity, answered requests), with repos outside the owners flagged.
   5. Journal entries (``entries/YYYY-MM-DD.md``) that fall inside the period.
 
+The header also names the last post (``LAST POST: plan, Wed 02 Dec 07:01``): the
+morning catch-up skips its status update when that was one and nothing moved since.
+
 Period start (``--since auto``, the default):
   - the timestamp of the newest ``updates/status-*.slack.txt`` (last posted update), else
   - the start of the last working day (Friday when today is Monday).
@@ -65,6 +68,23 @@ def last_posted_update(repo: Path) -> datetime | None:
         if newest is None or ts > newest:
             newest = ts
     return newest
+
+
+def last_post(repo: Path) -> tuple[str, datetime] | None:
+    """``("status update" | "plan", when)`` for the newest post, from the receipts
+    (``updates/status-*.slack.txt``; a plan's ``plans/plan-*.slack.txt``, written
+    right after its post). None before the first post."""
+
+    candidates: list[tuple[datetime, str]] = []
+    status = last_posted_update(repo)
+    if status:
+        candidates.append((status, "status update"))
+    for f in (repo / "plans").glob("plan-*.slack.txt"):
+        candidates.append((datetime.fromtimestamp(f.stat().st_mtime, timezone.utc), "plan"))
+    if not candidates:
+        return None
+    when, kind = max(candidates)
+    return kind, when
 
 
 def last_working_day_start(today: date) -> datetime:
@@ -384,17 +404,21 @@ def main() -> None:
     queue = None if args.no_github else review_queue(owners, review_for, review_repos)
     notes = notifications(owners) if args.notifications and not args.no_github else None
     now = datetime.now().astimezone()
+    last = last_post(repo)
 
     if args.json:
         print(json.dumps({
             "since": since.isoformat(), "until": now.isoformat(), "since_reason": reason,
             "owners": owners, "github": gh, "reviews": reviews, "review_queue": queue,
             "notifications": notes,
+            "last_post": {"kind": last[0], "at": last[1].isoformat()} if last else None,
             "journal": [{"date": d, "text": t} for d, t in entries],
         }, indent=2))
         return
 
     print(f"PERIOD: {since.strftime('%Y-%m-%d %H:%M %Z')} → {now.strftime('%Y-%m-%d %H:%M %Z')} ({reason})")
+    if last:
+        print(f"LAST POST: {last[0]}, {last[1].astimezone().strftime('%a %d %b %H:%M %Z')}")
     if owners:
         print(f"GITHUB SCOPE: {', '.join(owners)}")
     print()

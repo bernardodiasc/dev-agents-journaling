@@ -37,6 +37,16 @@ confirmed goes out (`references/draft.md`).
    `--file` writes the `.slack.txt` sibling (+ `.blocks.json`), the receipt that it
    was posted. Add `--channel-name team` for an alias, `--thread-ts <ts>` to reply
    in a thread, `--no-blocks` for plain text. Link previews are off.
+
+   **Status update + plan** (morning catch-up): two top-level messages, back to
+   back. Save both first (`references/draft.md`); the plan posts only when the
+   status update did. With the status update skipped, post the plan alone.
+   ```bash
+   python3 $SKILL/scripts/status_render.py --saved \
+     | python3 $SKILL/scripts/post_slack_message.py --status-update \
+         --context "Since Wed 17:40 · 1 merged · 3 reviews" \
+     && python3 $SKILL/scripts/post_slack_message.py --file plans/plan-2026-11-12.md
+   ```
 4. **After posting**, run the kind's own step if it has one (a status update is
    captured to `entries/`: `references/status-update.md`).
 5. **Report back** in one line with the permalink the script prints. If it notes a

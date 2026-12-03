@@ -84,6 +84,11 @@ and what goes in them differ:
 - **No history.** Earlier posts in the channel already carry what happened and why:
   no "where things stand", no recap of yesterday, no reasons, no counts. The post's
   grey line under the header (item counts per section) comes from the script.
+- **After a status update.** When the plan follows a status update (the morning
+  catch-up), an item carrying on something it reported starts with `Continue` and
+  reuses that line's name and links: status `Billing webhooks billing#80` → plan
+  `Continue billing webhooks: retries billing#80`. What it reported as done
+  stays in the status update.
 - **Nothing internal.** Session ids, workflow notes, archive lists and the
   coordinator's tracking tables go in `plans/handoff-YYYY-MM-DD.md`
   (`references/workload.md`), never in the plan.

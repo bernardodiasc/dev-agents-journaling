@@ -30,7 +30,7 @@ from any directory.
 | "draft status update", "standup", "progress update", "what did I do since…" | `references/status-update.md` |
 | "post status update", "post the plan", "send it" | `references/post.md` |
 | "log/capture that I …" | Append to today's entry — see `references/capture.md` |
-| Opening the day: "plan my day", "let's get started", "catch me up" | `references/workload.md` → First steps (this session becomes the day's coordinator; the plan is its step 4) |
+| Opening the day: "plan my day", "let's get started", "catch me up" | `references/workload.md` → First steps (this session becomes the day's coordinator; a status update and the plan are its step 4) |
 | "plan tomorrow", or re-draft the plan in today's coordinator | `references/plan.md` |
 | "sync the board", "hand off to tomorrow", "conclude yesterday's sessions", "merge with follow-ups" | `references/workload.md` |
 | "pull #channel context", "save this ticket link" | `references/context.md` |

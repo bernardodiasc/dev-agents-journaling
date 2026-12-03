@@ -61,10 +61,18 @@ python3 $SKILL/scripts/preferences.py --get "Review for"   # one value; no args 
   3. **Sync the board.** Walk the open (non-archived) `📓` coordinators from
      earlier days and their subsessions through "Syncing the board" steps 1–3.
      Propose each one as ✅ archive, carry over (⏳, with what closes it) or 🙋.
-  4. **Plan.** Run the plan flow (`references/plan.md`) with `status_context.py
-     --since <handoff date> --notifications`, and show the plan as a draft.
-  5. **Ask once** for the batch: archive the ✅ list, save and post the plan,
-     start the named subsessions. Each item listed; the yes covers those items.
+  4. **Status update, then plan.** Readers follow progress in the channel, so the
+     day opens with what moved, then what's next. Run `status_context.py
+     --notifications` once; its period starts at the last status update.
+     - **Status update** (`references/status-update.md`) for that period. Skip it
+       when `LAST POST` is a status update and the digest shows nothing new since.
+     - **Plan** (`references/plan.md`), written as the status update's
+       continuation (plan.md → After a status update).
+
+     Show both drafts, status update first.
+  5. **Ask once** for the batch: archive the ✅ list, save and post the status
+     update and the plan (back to back, `references/post.md`), start the named
+     subsessions. Each item listed; the yes covers those items.
 
 ## Subsessions
 
