@@ -69,6 +69,7 @@ _URL_WITH_TAG = re.compile(
 )
 _TITLE = re.compile(r"^\*([^*\n]+)\*\s*$")
 _SUBTITLE = re.compile(r"^_([^_\n]+)_\s*$")
+_RULE = re.compile(r"^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$")
 _BULLET = re.compile(r"^\s*[•\-]\s+(.*)$")
 _TRAILING_PUNCT = ".,;:!?"
 
@@ -310,7 +311,8 @@ def _line_elements(line: str, statuses: dict[str, ItemStatus], used: set) -> lis
 
 def build_blocks(draft: str, statuses: dict[str, ItemStatus], *, context: str | None = None) -> list[dict]:
     """Compact layout: header, grey context, one rich_text block per run of sections
-    (bold titles + tight bullet lists, ``repo#12 🟡`` links), legend footer.
+    (bold titles + tight bullet lists, ``repo#12 🟡`` links), legend footer. A ``---``
+    line ends the run with a divider (a plan split into scope groups, say).
 
     The grey context line is ``context`` or, without it, an ``_italic_`` line right
     under the header (how a saved plan carries its subtitle)."""
@@ -368,6 +370,11 @@ def build_blocks(draft: str, statuses: dict[str, ItemStatus], *, context: str | 
             rich.append({"type": "rich_text_section",
                          "elements": ([_txt(lead)] if lead else []) + _bold(_rich_inline(title.group(1).strip()))})
             continue
+        if _RULE.match(line):
+            flush_para()
+            flush_rich()
+            blocks.append({"type": "divider"})
+            continue
         bullet = _BULLET.match(line)
         if bullet:
             flush_para()
@@ -424,7 +431,7 @@ def render_markdown_payload(md_text: str, *, context: str | None = None,
     if statuses is None:
         statuses = fetch_statuses(github_urls(md_text))
     return {"text": render_markdown_post(annotate(md_text, statuses)),
-            "blocks": build_blocks(render_markdown_to_slack(md_text, bare_urls=True), statuses, context=context)}
+            "blocks": build_blocks(render_markdown_to_slack(md_text, for_blocks=True), statuses, context=context)}
 
 
 def render_payload(draft: str, *, context: str | None = None) -> dict:

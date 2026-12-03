@@ -88,6 +88,27 @@ and what goes in them differ:
   coordinator's tracking tables go in `plans/handoff-YYYY-MM-DD.md`
   (`references/workload.md`), never in the plan.
 
+**Other shapes, on request.** The sections above are the default. When the user asks
+for a different shape for a day (scope groups, say: one per workgroup channel plus
+`Others`), build that one plan from the same pieces and keep the line rules. Each
+piece renders in the Block Kit post: `##` / `###` headings (bold; a channel written
+`<#C0123456789|team-dev>` becomes a link), a short paragraph (a group's scope),
+bullets, and a `---` line (a divider between groups). The default shape returns
+with the next plan.
+
+```markdown
+## <#C0123456789|team-dev>
+Billing webhooks and the export job.
+### 🙋 On me
+- Answer review on the export job https://github.com/acme/billing/pull/77
+
+---
+
+## Others
+### 🔨 Next
+- Cache invalidation for v2 (follow-up) https://github.com/acme/docs/issues/41
+```
+
 Tag it before showing and before saving, so every link carries its live state
 (`🟢 approved`, `🔴 changes requested`, `🟠 CI failing`…). Re-tagging refreshes old
 tags instead of doubling them, so re-run it on a plan saved the evening before.

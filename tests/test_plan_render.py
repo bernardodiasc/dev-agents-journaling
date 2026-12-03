@@ -89,6 +89,42 @@ class PlanBlocksTest(unittest.TestCase):
         self.assertTrue(text.endswith("🟣 merged   🟡 in review   🔵 open"))
 
 
+GROUPED = """# Plan · Thu 3 Dec
+
+## <#C0123456789|team-dev>
+Billing webhooks and the export job.
+### 🔨 Next
+- Flaky export https://github.com/acme/api/issues/41 🔵 open
+
+---
+
+## Others
+### 🙋 On me
+- Review the docs PR
+"""
+
+
+class PlanShapeTest(unittest.TestCase):
+    """Other shapes the user asks for (scope groups…) render from the same pieces."""
+
+    def test_a_rule_line_splits_the_list_with_a_divider(self):
+        blocks = render_markdown_payload(GROUPED, statuses=LIVE, context="c")["blocks"]
+        self.assertEqual([b["type"] for b in blocks],
+                         ["header", "context", "rich_text", "divider", "rich_text", "context"])
+
+    def test_group_heading_keeps_its_channel_link_and_scope_paragraph(self):
+        blocks = render_markdown_payload(GROUPED, statuses=LIVE, context="c")["blocks"]
+        first = blocks[2]["elements"]
+        self.assertEqual(first[0]["elements"],
+                         [{"type": "channel", "channel_id": "C0123456789", "style": {"bold": True}}])
+        self.assertIn({"type": "text", "text": "Billing webhooks and the export job."}, first[1]["elements"])
+
+    def test_fallback_text_drops_the_rule_line(self):
+        text = render_markdown_payload(GROUPED, statuses=LIVE)["text"]
+        self.assertNotIn("---", text)
+        self.assertIn("*<#C0123456789|team-dev>*", text)
+
+
 class PlanSubtitleTest(unittest.TestCase):
     def test_counts_items_per_section_like_a_status_update_context_line(self):
         self.assertEqual(plan_subtitle(PLAN), "2 priority · 2 next")

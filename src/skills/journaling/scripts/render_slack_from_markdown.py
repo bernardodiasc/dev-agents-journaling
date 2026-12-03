@@ -14,6 +14,7 @@ Conversion rules (Slack mrkdwn, not GitHub Markdown):
   - Other bare URLs                → ``<url>`` (before ``**`` → ``*`` so ``**https://…**`` does not break)
   - ``**bold**``                   → ``*bold*``
   - ``__bold__``                   → ``*bold*``
+  - ``---`` rule lines             → blank line (Block Kit posts get a divider)
   - ``- item`` bullets             → unchanged (Slack renders these fine)
   - Code fences                    → unchanged (Slack renders ``` blocks)
   - Italic (``_x_``), strike (``~x~``), inline code (`````x`````)  → unchanged
@@ -36,6 +37,7 @@ from _shared.path_guard import (
     atomic_write_text,
 )
 
+_RULE = re.compile(r"^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$")
 _HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$")
 _MD_LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 _BOLD_STAR = re.compile(r"\*\*(.+?)\*\*")
@@ -104,26 +106,29 @@ def _heading_plain_title(raw_title: str) -> str:
     return t.strip()
 
 
-def _convert_line(line: str, *, in_code: bool, bare_urls: bool = False) -> str:
+def _convert_line(line: str, *, in_code: bool, for_blocks: bool = False) -> str:
     if in_code:
         return line
+    if _RULE.match(line) and not for_blocks:
+        return ""  # Slack has no rule; the blank line separates (Block Kit gets a divider)
     m = _HEADING.match(line)
     if m:
         inner = _heading_plain_title(m.group(2))
         return f"*{inner}*"
     line = _MD_LINK.sub(lambda mo: f"<{mo.group(2)}|{mo.group(1)}>", line)
-    if not bare_urls:
+    if not for_blocks:
         line = _BARE_URL.sub(_bare_url_to_slack, line)
     line = _BOLD_STAR.sub(r"*\1*", line)
     line = _BOLD_UNDER.sub(r"*\1*", line)
     return line
 
 
-def render_markdown_to_slack(md_text: str, *, bare_urls: bool = False) -> str:
+def render_markdown_to_slack(md_text: str, *, for_blocks: bool = False) -> str:
     """Public helper used by ``post_slack_message.py`` to render in-process.
 
-    ``bare_urls`` leaves bare URLs as they are (for ``status_render.build_blocks``,
-    which turns each GitHub URL into a ``repo#12`` link with its live status)."""
+    ``for_blocks`` leaves bare URLs and ``---`` rules as they are for
+    ``status_render.build_blocks``, which turns each GitHub URL into a ``repo#12`` link
+    with its live status and each rule into a divider."""
 
     out: list[str] = []
     in_code = False
@@ -132,7 +137,7 @@ def render_markdown_to_slack(md_text: str, *, bare_urls: bool = False) -> str:
             in_code = not in_code
             out.append(raw)
             continue
-        out.append(_convert_line(raw, in_code=in_code, bare_urls=bare_urls))
+        out.append(_convert_line(raw, in_code=in_code, for_blocks=for_blocks))
     text = "\n".join(out)
     # Collapse >2 blank lines (Slack renders each blank line as a gap).
     return re.sub(r"\n{3,}", "\n\n", text)
