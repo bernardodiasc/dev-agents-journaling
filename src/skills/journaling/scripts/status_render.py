@@ -147,6 +147,7 @@ def _context(elements: list[str]) -> list[dict]:
 
 _INLINE = re.compile(
     r"`(?P<code>[^`\n]+)`"
+    r"|<(?P<mention>[#@!][^>\s|]+)(?:\|[^>]*)?>"
     r"|<(?P<lurl>https?://[^|>\s]+)(?:\|(?P<ltext>[^>]+))?>"
     r"|(?P<url>https?://[^\s<>]+)"
     r"|(?<![\w*])\*(?P<bold>[^*\n]+)\*(?![\w*])"
@@ -212,8 +213,28 @@ def _txt(text: str, **style) -> dict:
     return el
 
 
+_BROADCASTS = {"here", "channel", "everyone"}
+
+
+def _mention(token: str) -> dict | None:
+    """``#C…`` / ``@U…`` / ``!subteam^S…`` / ``!here`` (inside ``<…>``) as a rich_text
+    element. rich_text shows mrkdwn mention syntax as literal text, so each needs its
+    own element. None for anything else (``<!date…>``), which stays text."""
+
+    kind, ref = token[0], token[1:]
+    if kind == "#" and ref[:1] in ("C", "G"):
+        return {"type": "channel", "channel_id": ref}
+    if kind == "@" and ref[:1] in ("U", "W"):
+        return {"type": "user", "user_id": ref}
+    if kind == "!" and ref.startswith("subteam^"):
+        return {"type": "usergroup", "usergroup_id": ref.split("^", 1)[1]}
+    if kind == "!" and ref in _BROADCASTS:
+        return {"type": "broadcast", "range": ref}
+    return None
+
+
 def _rich_inline(text: str) -> list[dict]:
-    """Slack mrkdwn-ish text -> rich_text elements (code, links, bold, italic, strike)."""
+    """Slack mrkdwn-ish text -> rich_text elements (code, mentions, links, bold, italic, strike)."""
 
     out: list[dict] = []
     pos = 0
@@ -222,6 +243,8 @@ def _rich_inline(text: str) -> list[dict]:
             out.append(_txt(text[pos:m.start()]))
         if m.group("code"):
             out.append(_txt(m.group("code"), code=True))
+        elif m.group("mention"):
+            out.append(_mention(m.group("mention")) or _txt(m.group(0)))
         elif m.group("lurl"):
             el = {"type": "link", "url": m.group("lurl")}
             if m.group("ltext"):
@@ -242,6 +265,12 @@ def _rich_inline(text: str) -> list[dict]:
     if pos < len(text):
         out.append(_txt(text[pos:]))
     return out
+
+
+def _bold(els: list[dict]) -> list[dict]:
+    """Section-title elements: every piece bold (mentions and links included)."""
+
+    return [{**e, "style": {**e.get("style", {}), "bold": True}} for e in els]
 
 
 def _link_elements(url: str, st: ItemStatus | None, used: set[str]) -> list[dict]:
@@ -327,7 +356,7 @@ def build_blocks(draft: str, statuses: dict[str, ItemStatus], *, context: str | 
             flush_bullets()
             lead = "\n" if rich else ""
             rich.append({"type": "rich_text_section",
-                         "elements": ([_txt(lead)] if lead else []) + [_txt(title.group(1).strip(), bold=True)]})
+                         "elements": ([_txt(lead)] if lead else []) + _bold(_rich_inline(title.group(1).strip()))})
             continue
         bullet = _BULLET.match(line)
         if bullet:
